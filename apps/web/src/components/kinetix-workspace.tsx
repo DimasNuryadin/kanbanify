@@ -47,6 +47,7 @@ import { WorkspaceSidebar } from "./workspace-sidebar";
 import { KanbanBoard } from "./kanban-board";
 import { TableView } from "./table-view";
 import { CalendarView } from "./calendar-view";
+import { TimelineView } from "./timeline-view";
 import { AnalyticsView } from "./analytics-view";
 import { DependencyGraphView } from "./dependency-graph-view";
 import { RetroView } from "./retro-view";
@@ -94,6 +95,13 @@ export function KinetixWorkspace() {
       recordRecentBoard(board.id);
     }
   }, [board?.id]);
+
+  // Reset scroll offset on view switch so Graph/Retro toolbars are never occluded
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [viewMode]);
 
   const priorityFilter = useWorkspaceStore((s) => s.priorityFilter);
   const searchQuery = useWorkspaceStore((s) => s.searchQuery);
@@ -1304,7 +1312,7 @@ export function KinetixWorkspace() {
         />
 
         {/* Main Board View Canvas */}
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6">
+        <main className="min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-5">
           {viewMode === "kanban" ? (
             <KanbanBoard
               filteredCards={filteredCards}
@@ -1326,6 +1334,8 @@ export function KinetixWorkspace() {
               filteredCards={filteredCards}
               onUpdateCard={handleUpdateCard}
             />
+          ) : viewMode === "timeline" ? (
+            <TimelineView filteredCards={filteredCards} />
           ) : viewMode === "graph" ? (
             <DependencyGraphView />
           ) : viewMode === "retro" ? (

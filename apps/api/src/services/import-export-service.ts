@@ -367,6 +367,75 @@ export class ImportExportService {
       checklistsByTrelloCardId.set(idCard, existing);
     }
 
+    // 4b. Pre-index Trello commentCard actions by Trello idCard
+    const commentsByTrelloCardId = new Map<string, Comment[]>();
+    if (Array.isArray(payload.actions)) {
+      for (const act of payload.actions) {
+        if (!act || act.type !== "commentCard") continue;
+        const trelloCardId = act.data?.card?.id ? String(act.data.card.id) : "";
+        const text = typeof act.data?.text === "string" ? act.data.text.trim() : "";
+        if (!trelloCardId || !text) continue;
+        const authorName =
+          String(act.memberCreator?.fullName ?? act.memberCreator?.username ?? "Trello User").slice(0, 120);
+        const authorId =
+          (act.idMemberCreator && memberIdMap.get(String(act.idMemberCreator))) ??
+          boardMembers[0]?.id ??
+          "trello-import";
+        const commentAt = normalizeIsoDateOrNull(act.date) ?? now;
+        const list = commentsByTrelloCardId.get(trelloCardId) ?? [];
+        list.push({
+          id: randomUUID(),
+          card_id: trelloCardId, // updated to real cardId when building card
+          author_id: authorId,
+          author_name: authorName,
+          author_initials: deriveInitials(authorName),
+          content: text,
+          created_at: commentAt,
+          updated_at: commentAt,
+        });
+        commentsByTrelloCardId.set(trelloCardId, list);
+      }
+    }
+
+    // 4c. Map Trello Custom Fields (if present)
+    const customFieldIdMap = new Map<string, CustomFieldDefinition>();
+    const boardCustomFields: CustomFieldDefinition[] = [];
+    if (Array.isArray(payload.customFields)) {
+      payload.customFields.forEach((rawCf: any, idx: number) => {
+        if (!rawCf || typeof rawCf !== "object") return;
+        const cfId = `cf-${randomUUID()}`;
+        const rawType = String(rawCf.type ?? "text").toLowerCase();
+        const type =
+          rawType === "number"
+            ? "NUMBER"
+            : rawType === "date"
+            ? "DATE"
+            : rawType === "checkbox"
+            ? "CHECKBOX"
+            : rawType === "list"
+            ? "DROPDOWN"
+            : "TEXT";
+        const def: CustomFieldDefinition = {
+          id: cfId,
+          board_id: boardId,
+          name: String(rawCf.name ?? `Field ${idx + 1}`).slice(0, 100),
+          type,
+          options: Array.isArray(rawCf.options)
+            ? rawCf.options.map((opt: any) => ({
+                id: String(opt.id ?? randomUUID()),
+                label: String(opt.value?.text ?? opt.label ?? "Option").slice(0, 60),
+                color: "blue" as LabelColor,
+              }))
+            : [],
+          position: generateFractionalPosition(idx),
+          show_on_front: Boolean(rawCf.display?.cardFront ?? false),
+          created_at: now,
+        };
+        customFieldIdMap.set(String(rawCf.id ?? idx), def);
+        boardCustomFields.push(def);
+      });
+    }
+
     // 5. Group and sort Trello Cards per column by pos
     const rawCards: any[] = Array.isArray(payload.cards) ? payload.cards : [];
     const cardsByColumnId = new Map<string, any[]>();
@@ -548,15 +617,49 @@ export class ImportExportService {
           label_ids: Array.from(cardLabelIds),
           member_ids: Array.from(cardMemberIds),
           checklists,
-          comments: [],
-          attachments: [],
+          comments: (commentsByTrelloCardId.get(trelloCardId) ?? []).map((c) => ({
+            ...c,
+            card_id: cardId,
+          })),
+          attachments: Array.isArray(rawCard.attachments)
+            ? rawCard.attachments
+                .filter((att: any) => att && typeof att.url === "string")
+                .map((att: any) => ({
+                  id: randomUUID(),
+                  name: String(att.name ?? "Attachment").slice(0, 255),
+                  url: String(att.url),
+                  type:
+                    typeof att.mimeType === "string" && att.mimeType.startsWith("image/")
+                      ? ("image" as const)
+                      : ("link" as const),
+                  size_bytes: typeof att.bytes === "number" ? att.bytes : null,
+                  mime_type: typeof att.mimeType === "string" ? att.mimeType : null,
+                  created_at: normalizeIsoDateOrNull(att.date) ?? now,
+                }))
+            : [],
           start_date: normalizeIsoDateOrNull(rawCard.start ?? rawCard.start_date),
           is_due_complete: Boolean(
             rawCard.dueComplete ?? rawCard.is_due_complete ?? false
           ),
           is_archived: Boolean(rawCard.closed ?? rawCard.is_archived ?? false),
           is_watching: Boolean(rawCard.subscribed ?? rawCard.is_watching ?? false),
-          custom_field_values: [],
+          custom_field_values: Array.isArray(rawCard.customFieldItems)
+            ? rawCard.customFieldItems
+                .map((cfi: any) => {
+                  const def = customFieldIdMap.get(String(cfi.idCustomField ?? ""));
+                  if (!def) return null;
+                  const val =
+                    cfi.value?.text ??
+                    (cfi.value?.number !== undefined ? Number(cfi.value.number) : undefined) ??
+                    cfi.value?.date ??
+                    (cfi.value?.checked !== undefined ? cfi.value.checked === "true" : undefined) ??
+                    cfi.idValue ??
+                    null;
+                  if (val === null) return null;
+                  return { field_id: def.id, value: val };
+                })
+                .filter((v: unknown): v is { field_id: string; value: string | number | boolean } => v !== null)
+            : [],
           time_tracking: { ...DEFAULT_CARD_TIME_TRACKING },
         });
       });
@@ -590,7 +693,7 @@ export class ImportExportService {
       members: boardMembers,
       activities: [importActivity],
       automation_rules: [],
-      custom_fields: [],
+      custom_fields: boardCustomFields,
       theme_config: { ...DEFAULT_THEME_CONFIG },
       created_at: now,
     });

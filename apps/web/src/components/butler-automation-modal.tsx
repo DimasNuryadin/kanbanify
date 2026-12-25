@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -23,6 +23,7 @@ import {
 import {
   AutomationAction,
   AutomationActionType,
+  AutomationExecutionLog,
   AutomationRule,
   AutomationTrigger,
   AutomationTriggerType,
@@ -32,6 +33,7 @@ import {
   UpdateAutomationRuleRequest,
 } from "@kinetix/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
+import { apiClient } from "@/lib/api-client";
 
 interface ButlerAutomationModalProps {
   board: Board;
@@ -58,7 +60,9 @@ export function ButlerAutomationModal({
   const setOpen = useWorkspaceStore((s) => s.setAutomationModalOpen);
   const rules = useWorkspaceStore((s) => s.automationRules);
 
-  const [activeTab, setActiveTab] = useState<"rules" | "ai" | "visual">("rules");
+  const [activeTab, setActiveTab] = useState<"rules" | "ai" | "visual" | "history">("rules");
+  const [executionHistory, setExecutionHistory] = useState<AutomationExecutionLog[]>([]);
+  const [isRunningScheduled, setIsRunningScheduled] = useState(false);
 
   // AI Builder state
   const [aiPrompt, setAiPrompt] = useState("");
@@ -105,6 +109,15 @@ export function ButlerAutomationModal({
   const [pendingCommentText, setPendingCommentText] = useState<string>(
     "🤖 Butler automated: Card updated automatically."
   );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, setOpen]);
 
   if (!isOpen) return null;
 
@@ -298,6 +311,15 @@ export function ButlerAutomationModal({
           column_id: null,
           column_title_match: null,
           priority: null,
+        };
+        break;
+      default:
+        trigger = {
+          type: triggerType,
+          column_id: null,
+          column_title_match: null,
+          priority: null,
+          label_id: null,
         };
         break;
     }
@@ -508,7 +530,12 @@ export function ButlerAutomationModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in-0">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Kanbanify Butler Automation Center"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in-0"
+    >
       <div className="flex h-[92vh] max-h-[760px] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-zinc-200/80 p-5 dark:border-zinc-800/80">
@@ -534,6 +561,7 @@ export function ButlerAutomationModal({
 
           <button
             type="button"
+            aria-label="Close automation center"
             onClick={() => setOpen(false)}
             className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
@@ -580,6 +608,25 @@ export function ButlerAutomationModal({
           >
             <Layers className="h-3.5 w-3.5 text-violet-500" />
             <span>Visual Builder</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("history");
+              apiClient
+                .getAutomationHistory(board.id)
+                .then(setExecutionHistory)
+                .catch(() => undefined);
+            }}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              activeTab === "history"
+                ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
+                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5 text-emerald-500" />
+            <span>Execution History</span>
           </button>
         </div>
 
@@ -652,6 +699,9 @@ export function ButlerAutomationModal({
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
+                                role="switch"
+                                aria-checked={rule.is_enabled}
+                                aria-label={`Toggle ${rule.name}`}
                                 onClick={() =>
                                   onUpdateRule(rule.id, {
                                     is_enabled: !rule.is_enabled,
@@ -1223,6 +1273,87 @@ export function ButlerAutomationModal({
               </div>
             </form>
           )}
+
+          {activeTab === "history" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-bold tracking-wider text-zinc-400 uppercase">
+                    Execution History &amp; Scheduled Runner
+                  </h3>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Audit log of automated rule runs and manual scheduled/due-date sweeps
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isRunningScheduled}
+                  onClick={async () => {
+                    setIsRunningScheduled(true);
+                    try {
+                      await apiClient.runScheduledAutomations(board.id);
+                      const logs = await apiClient.getAutomationHistory(board.id);
+                      setExecutionHistory(logs);
+                    } catch {
+                      // ignore in offline mode
+                    } finally {
+                      setIsRunningScheduled(false);
+                    }
+                  }}
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {isRunningScheduled ? "Running..." : "Run Scheduled & Due Rules"}
+                </button>
+              </div>
+
+              {executionHistory.length === 0 ? (
+                <div className="rounded-xl border border-zinc-200/80 bg-zinc-50 p-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+                  No execution logs recorded yet for this session.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {executionHistory.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-zinc-200/80 bg-white p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              log.status === "SUCCESS"
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {log.status}
+                          </span>
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                            {log.rule_name}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-zinc-600 dark:text-zinc-400">
+                          {log.summary}
+                        </p>
+                        {log.error_message && (
+                          <p className="mt-0.5 text-[11px] text-rose-500">
+                            {log.error_message}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+                        {new Date(log.executed_at).toLocaleTimeString("en-US", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: "UTC",
+                        })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -1248,6 +1379,12 @@ function formatTriggerHuman(
       const label = board.labels.find((l) => l.id === trigger.label_id);
       return `Label "${label?.name ?? "tag"}" attached`;
     }
+    case "SCHEDULED_DAILY":
+      return "Scheduled daily automation sweep";
+    case "DUE_DATE_APPROACHING":
+      return "Card due date approaching (within 48h)";
+    case "DUE_DATE_OVERDUE":
+      return "Card due date is overdue";
     default:
       return "Trigger event";
   }

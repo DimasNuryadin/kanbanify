@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Check,
   Eye,
@@ -102,6 +102,15 @@ export function ThemeStudioDrawer() {
   );
   const addToast = useWorkspaceStore((s) => s.addToast);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, setOpen]);
+
   const themeConfig = board.theme_config ?? {
     preset: "DEFAULT_CLEAN",
     glass_blur: "md",
@@ -182,7 +191,12 @@ export function ThemeStudioDrawer() {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Theme Studio"
+      className="fixed inset-0 z-50 flex justify-end"
+    >
       {/* Backdrop */}
       <div
         onClick={() => setOpen(false)}
@@ -199,15 +213,16 @@ export function ThemeStudioDrawer() {
             </div>
             <div>
               <h2 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                <span>🎨 Glassmorphism & Theme Studio</span>
+                <span>Glassmorphism &amp; Theme Studio</span>
               </h2>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Live board aesthetic presets & density studio
+                Live board aesthetic presets &amp; density studio
               </p>
             </div>
           </div>
           <button
             type="button"
+            aria-label="Close theme studio"
             onClick={() => setOpen(false)}
             className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
           >

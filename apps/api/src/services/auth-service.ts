@@ -10,8 +10,9 @@ import {
 } from "@kinetix/contracts";
 import { AppError } from "../errors.js";
 import type { StorageRepository, UserRecord } from "../db/repository.js";
+import { getRequiredSecret, isDemoAuthEnabled } from "../security.js";
 
-const DEFAULT_JWT_SECRET = "super_secret_dev_key_change_in_prod";
+const DEV_JWT_SECRET = "super_secret_dev_key_change_in_prod";
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 export interface JWTPayload {
@@ -27,7 +28,7 @@ export class AuthService {
   private readonly secret: string;
 
   constructor(private readonly repository: StorageRepository) {
-    this.secret = process.env.JWT_SECRET || DEFAULT_JWT_SECRET;
+    this.secret = getRequiredSecret("JWT_SECRET", DEV_JWT_SECRET);
   }
 
   // ==========================================================================
@@ -119,6 +120,9 @@ export class AuthService {
   // ==========================================================================
 
   public async getDemoUsers(): Promise<(AuthUser & { token: string })[]> {
+    if (!isDemoAuthEnabled()) {
+      return [];
+    }
     const rawDemoUsers = await this.repository.getDemoUsers();
     // Return the 3 primary demo accounts (ADMIN, EDITOR, VIEWER) as specified in contract
     const demoEmails = ["alex@kinetix.dev", "maya@kinetix.dev", "elena@kinetix.dev"];
@@ -209,13 +213,17 @@ export class AuthService {
       });
     }
 
-    // Demo users without password hash allow instant 1-click login
+    // Demo users without password hash allow instant 1-click login ONLY when demo auth is enabled
     if (user.password_hash !== null) {
       if (!this.verifyPassword(req.password, user.password_hash)) {
         throw new AppError(401, "UNAUTHORIZED", "Invalid email or password", {
           email: req.email,
         });
       }
+    } else if (!isDemoAuthEnabled()) {
+      throw new AppError(401, "UNAUTHORIZED", "Invalid email or password", {
+        email: req.email,
+      });
     }
 
     const { token, expires_at } = this.signToken({
@@ -243,53 +251,13 @@ export class AuthService {
   }
 
   public async resolveUserFromToken(token: string): Promise<AuthUser | null> {
-    // 1. Direct demo token aliases support
-    if (token.includes("alex") || token.includes("admin")) {
-      const u = await this.repository.getUserByEmail("alex@kinetix.dev");
-      if (u) return this.toAuthUser(u);
-    }
-    if (token.includes("maya") || token.includes("editor")) {
-      const u = await this.repository.getUserByEmail("maya@kinetix.dev");
-      if (u) return this.toAuthUser(u);
-    }
-    if (token.includes("elena") || token.includes("viewer")) {
-      const u = await this.repository.getUserByEmail("elena@kinetix.dev");
-      if (u) return this.toAuthUser(u);
-    }
-
-    // 2. JWT verification
     const payload = this.verifyToken(token);
     if (!payload) return null;
 
     const user = await this.repository.getUserById(payload.sub);
-    if (user) {
-      return this.toAuthUser(user);
-    }
+    if (!user) return null;
 
-    // If user not in DB anymore, use JWT claims
-    return {
-      id: payload.sub,
-      name: payload.name,
-      email: payload.email,
-      avatar_url: null,
-      initials: payload.name.slice(0, 2).toUpperCase(),
-      color: "#3b82f6",
-      default_role: payload.role,
-    };
-  }
-
-  public async getDefaultAdminUser(): Promise<AuthUser> {
-    const admin = await this.repository.getUserByEmail("alex@kinetix.dev");
-    if (admin) return this.toAuthUser(admin);
-    return {
-      id: "88888888-8888-4888-8888-888888888881",
-      name: "Alex Rivera",
-      email: "alex@kinetix.dev",
-      avatar_url: null,
-      initials: "AR",
-      color: "#3b82f6",
-      default_role: "ADMIN",
-    };
+    return this.toAuthUser(user);
   }
 
   private toAuthUser(u: UserRecord): AuthUser {

@@ -3,6 +3,7 @@ import type {
   Activity,
   AutomationAction,
   AutomationActionType,
+  AutomationExecutionLog,
   AutomationRule,
   AutomationTrigger,
   Board,
@@ -39,10 +40,23 @@ export interface AutomationExecutionResult {
 }
 
 export class AutomationEngine {
+  private readonly executionHistory = new Map<string, AutomationExecutionLog[]>();
+
   constructor(
     private repository: StorageRepository,
     private hub?: BoardRealtimeHub
   ) {}
+
+  public getExecutionHistory(boardId: string): AutomationExecutionLog[] {
+    return (this.executionHistory.get(boardId) ?? []).slice(0, 100);
+  }
+
+  private recordExecution(entry: AutomationExecutionLog): void {
+    const list = this.executionHistory.get(entry.board_id) ?? [];
+    list.unshift(entry);
+    if (list.length > 100) list.length = 100;
+    this.executionHistory.set(entry.board_id, list);
+  }
 
   /**
    * Evaluates Butler automation rules on the board for the given trigger event.
@@ -85,15 +99,44 @@ export class AutomationEngine {
 
       const executedActionTypes: AutomationActionType[] = [];
 
-      for (const action of rule.actions) {
-        this.applyAction(workingCard, action, board, rule);
-        executedActionTypes.push(action.type);
-      }
+      try {
+        for (const action of rule.actions) {
+          this.applyAction(workingCard, action, board, rule);
+          executedActionTypes.push(action.type);
+        }
 
-      // Update rule execution count and timestamp in repository
-      const recordedRule = await this.repository.updateRuleExecution(board.id, rule.id);
-      rule.execution_count = recordedRule.execution_count;
-      rule.last_triggered_at = recordedRule.last_triggered_at;
+        // Update rule execution count and timestamp in repository
+        const recordedRule = await this.repository.updateRuleExecution(board.id, rule.id);
+        rule.execution_count = recordedRule.execution_count;
+        rule.last_triggered_at = recordedRule.last_triggered_at;
+
+        this.recordExecution({
+          id: randomUUID(),
+          rule_id: rule.id,
+          rule_name: rule.name,
+          board_id: board.id,
+          card_id: workingCard.id,
+          trigger_type: rule.trigger.type,
+          status: "SUCCESS",
+          summary: `Executed ${executedActionTypes.join(", ")} on "${workingCard.title}"`,
+          error_message: null,
+          executed_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        this.recordExecution({
+          id: randomUUID(),
+          rule_id: rule.id,
+          rule_name: rule.name,
+          board_id: board.id,
+          card_id: workingCard.id,
+          trigger_type: rule.trigger.type,
+          status: "FAILED",
+          summary: `Failed executing rule on "${workingCard.title}"`,
+          error_message: err instanceof Error ? err.message : String(err),
+          executed_at: new Date().toISOString(),
+        });
+        continue;
+      }
 
       // Append Activity log entry
       const activityDescription = `🤖 Butler executed rule: [${rule.name}]`;
@@ -371,5 +414,104 @@ export class AutomationEngine {
         break;
       }
     }
+  }
+
+  /**
+   * Evaluates SCHEDULED_DAILY, DUE_DATE_APPROACHING (<=48h), and DUE_DATE_OVERDUE rules.
+   */
+  public async runScheduledAndDueAutomations(
+    boardId: string,
+    nowMs = Date.now()
+  ): Promise<{ executedCount: number; updatedCards: Card[] }> {
+    const board = await this.repository.getBoardById(boardId);
+    if (!board) return { executedCount: 0, updatedCards: [] };
+
+    const timeRules = (board.automation_rules ?? []).filter(
+      (r) =>
+        r.is_enabled &&
+        (r.trigger.type === "SCHEDULED_DAILY" ||
+          r.trigger.type === "DUE_DATE_APPROACHING" ||
+          r.trigger.type === "DUE_DATE_OVERDUE")
+    );
+    if (timeRules.length === 0) return { executedCount: 0, updatedCards: [] };
+
+    const soonWindowMs = 48 * 60 * 60 * 1000;
+    const updatedCards: Card[] = [];
+    let executedCount = 0;
+
+    for (const card of board.cards) {
+      if (card.is_archived) continue;
+      const workingCard: Card = JSON.parse(JSON.stringify(card));
+      let touched = false;
+
+      for (const rule of timeRules) {
+        const dueMs = workingCard.due_date ? new Date(workingCard.due_date).getTime() : NaN;
+        const matchesDueSoon =
+          rule.trigger.type === "DUE_DATE_APPROACHING" &&
+          !workingCard.is_due_complete &&
+          !Number.isNaN(dueMs) &&
+          dueMs >= nowMs &&
+          dueMs - nowMs <= soonWindowMs;
+        const matchesOverdue =
+          rule.trigger.type === "DUE_DATE_OVERDUE" &&
+          !workingCard.is_due_complete &&
+          !Number.isNaN(dueMs) &&
+          dueMs < nowMs;
+        const matchesScheduled = rule.trigger.type === "SCHEDULED_DAILY";
+
+        if (!matchesDueSoon && !matchesOverdue && !matchesScheduled) continue;
+
+        try {
+          const actionTypes: AutomationActionType[] = [];
+          for (const action of rule.actions) {
+            this.applyAction(workingCard, action, board, rule);
+            actionTypes.push(action.type);
+          }
+          await this.repository.updateRuleExecution(board.id, rule.id);
+          this.recordExecution({
+            id: randomUUID(),
+            rule_id: rule.id,
+            rule_name: rule.name,
+            board_id: board.id,
+            card_id: workingCard.id,
+            trigger_type: rule.trigger.type,
+            status: "SUCCESS",
+            summary: `Scheduled/Due rule executed ${actionTypes.join(", ")} on "${workingCard.title}"`,
+            error_message: null,
+            executed_at: new Date().toISOString(),
+          });
+          touched = true;
+          executedCount += 1;
+        } catch (err) {
+          this.recordExecution({
+            id: randomUUID(),
+            rule_id: rule.id,
+            rule_name: rule.name,
+            board_id: board.id,
+            card_id: workingCard.id,
+            trigger_type: rule.trigger.type,
+            status: "FAILED",
+            summary: `Scheduled/Due rule failed on "${workingCard.title}"`,
+            error_message: err instanceof Error ? err.message : String(err),
+            executed_at: new Date().toISOString(),
+          });
+        }
+      }
+
+      if (touched) {
+        const persisted = await this.repository.updateCard(workingCard.id, {
+          column_id: workingCard.column_id,
+          priority: workingCard.priority,
+          is_due_complete: workingCard.is_due_complete,
+          member_ids: workingCard.member_ids,
+          label_ids: workingCard.label_ids,
+          checklists: workingCard.checklists,
+          comments: workingCard.comments,
+        });
+        updatedCards.push(persisted);
+      }
+    }
+
+    return { executedCount, updatedCards };
   }
 }

@@ -1957,6 +1957,9 @@ def test_audit_permissions_unbounded_invite_link_violation() -> None:
 
 def test_audit_permissions_public_read_with_sensitive_invite_links() -> None:
     """Verify visibility === 'PUBLIC_READ' with active sensitive invite links triggers deduction."""
+    from datetime import datetime, timedelta, timezone
+
+    future_expiry = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat().replace("+00:00", "Z")
     payload = {
         "board_title": "Open Source Public Board",
         "visibility": "PUBLIC_READ",
@@ -1981,7 +1984,7 @@ def test_audit_permissions_public_read_with_sensitive_invite_links() -> None:
                 "created_by_name": "Alex Rivera",
                 "max_uses": 20,
                 "uses_count": 2,
-                "expires_at": "2026-11-20T00:00:00.000Z",
+                "expires_at": future_expiry,
                 "is_active": True,
                 "created_at": "2026-11-10T00:00:00.000Z",
             }

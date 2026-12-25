@@ -58,6 +58,9 @@ export const AutomationTriggerTypeEnum = z.enum([
   "WHEN_CHECKLIST_COMPLETED",
   "WHEN_PRIORITY_CHANGED",
   "WHEN_LABEL_ADDED",
+  "SCHEDULED_DAILY",
+  "DUE_DATE_APPROACHING",
+  "DUE_DATE_OVERDUE",
 ]);
 export type AutomationTriggerType = z.infer<typeof AutomationTriggerTypeEnum>;
 
@@ -528,6 +531,8 @@ export const AttachmentSchema = z.object({
   name: z.string().min(1).max(255),
   url: z.string().min(1),
   type: AttachmentTypeEnum,
+  size_bytes: z.number().int().nonnegative().nullable().optional(),
+  mime_type: z.string().nullable().optional(),
   created_at: z.string().datetime(),
 });
 export type Attachment = z.infer<typeof AttachmentSchema>;
@@ -1030,7 +1035,15 @@ export const MoveCardRequestSchema = z.object({
 });
 export type MoveCardRequest = z.infer<typeof MoveCardRequestSchema>;
 
+export const MoveCardToBoardRequestSchema = z.object({
+  target_board_id: z.string().uuid(),
+  target_column_id: z.string().uuid(),
+  new_position: FractionalIndexSchema.optional(),
+});
+export type MoveCardToBoardRequest = z.infer<typeof MoveCardToBoardRequestSchema>;
+
 export const CopyCardRequestSchema = z.object({
+  target_board_id: z.string().uuid().optional(),
   target_column_id: z.string().uuid().optional(),
   title: z.string().min(1).max(255).optional(),
   position: FractionalIndexSchema.optional(),
@@ -1499,6 +1512,23 @@ export const BoardAnalyticsSchema = z.object({
   total_estimated_hours: z.number().min(0).default(0),
   total_logged_hours: z.number().min(0).default(0),
   total_pomodoros_completed: z.number().int().min(0).default(0),
+  // Phase 4 Genuine Agile & Flow Metrics
+  velocity_points: z.number().min(0).default(0),
+  throughput_cards: z.number().int().min(0).default(0),
+  wip_count: z.number().int().min(0).default(0),
+  avg_cycle_time_hours: z.number().min(0).default(0),
+  avg_lead_time_hours: z.number().min(0).default(0),
+  estimation_accuracy_pct: z.number().min(0).default(0),
+  burndown_source: z.enum(["measured_events", "projected"]).default("measured_events"),
+  cumulative_flow: z
+    .array(
+      z.object({
+        column_title: z.string(),
+        card_count: z.number().int().min(0),
+        story_points: z.number().min(0),
+      })
+    )
+    .default([]),
 });
 export type BoardAnalytics = z.infer<typeof BoardAnalyticsSchema>;
 
@@ -1523,6 +1553,7 @@ export const AIAnalyticsReportSchema = z.object({
   bottlenecks: z.array(z.string()).default([]),
   actionable_recommendations: z.array(z.string()).default([]),
   generated_at: z.string().datetime(),
+  generation_source: z.enum(["llm", "heuristic_fallback"]).optional().default("heuristic_fallback"),
 });
 export type AIAnalyticsReport = z.infer<typeof AIAnalyticsReportSchema>;
 
@@ -1724,6 +1755,57 @@ export const AIRetroAnalysisResponseSchema = z.object({
 export type AIRetroAnalysisResponse = z.infer<
   typeof AIRetroAnalysisResponseSchema
 >;
+
+export const NotificationTypeEnum = z.enum([
+  "MENTION",
+  "DUE_SOON",
+  "OVERDUE",
+  "CARD_ASSIGNED",
+  "CARD_MOVED",
+  "AUTOMATION",
+]);
+export type NotificationType = z.infer<typeof NotificationTypeEnum>;
+
+export const NotificationSchema = z.object({
+  id: z.string().min(1),
+  user_id: z.string().min(1),
+  board_id: z.string().min(1),
+  card_id: z.string().nullable().default(null),
+  type: NotificationTypeEnum,
+  title: z.string().min(1).max(200),
+  message: z.string().min(1).max(500),
+  is_read: z.boolean().default(false),
+  created_at: z.string().datetime(),
+});
+export type Notification = z.infer<typeof NotificationSchema>;
+
+export const AutomationExecutionStatusEnum = z.enum(["SUCCESS", "FAILED"]);
+export type AutomationExecutionStatus = z.infer<typeof AutomationExecutionStatusEnum>;
+
+export const AutomationExecutionLogSchema = z.object({
+  id: z.string().min(1),
+  rule_id: z.string().min(1),
+  rule_name: z.string().min(1),
+  board_id: z.string().min(1),
+  card_id: z.string().nullable().default(null),
+  trigger_type: AutomationTriggerTypeEnum,
+  status: AutomationExecutionStatusEnum,
+  summary: z.string().min(1),
+  error_message: z.string().nullable().default(null),
+  executed_at: z.string().datetime(),
+});
+export type AutomationExecutionLog = z.infer<typeof AutomationExecutionLogSchema>;
+
+export const BulkCardActionTypeEnum = z.enum(["MOVE", "SET_PRIORITY", "ARCHIVE"]);
+export type BulkCardActionType = z.infer<typeof BulkCardActionTypeEnum>;
+
+export const BulkCardActionRequestSchema = z.object({
+  card_ids: z.array(z.string().uuid()).min(1).max(100),
+  action: BulkCardActionTypeEnum,
+  target_column_id: z.string().uuid().optional(),
+  priority: PriorityEnum.optional(),
+});
+export type BulkCardActionRequest = z.infer<typeof BulkCardActionRequestSchema>;
 
 // ============================================================================
 // 6. STANDARD ERROR ENVELOPE

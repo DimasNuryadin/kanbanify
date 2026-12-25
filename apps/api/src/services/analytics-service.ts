@@ -15,6 +15,7 @@ import {
   type PriorityMetric,
   type SprintHealthStatus,
 } from "@kinetix/contracts";
+import { getRequiredSecret } from "../security.js";
 
 const DONE_TITLE_KEYWORDS = ["done", "completed", "selesai", "shipped", "published"];
 
@@ -228,15 +229,75 @@ export class AnalyticsService {
       };
     });
 
-    // Generate deterministic 7-day burndown_series anchored to total_story_points & completed_story_points
+    // Compute genuine 7-day burndown_series from timestamped completion events
     const burndownSeries: BurndownDataPoint[] = this.buildBurndownSeries(
+      board,
+      completedCardsList,
       totalStoryPoints,
-      completedStoryPoints,
-      completedCards
+      nowMs
     );
 
     const totalEstimatedHours = roundToOneDecimal(totalEstimatedSeconds / 3600);
     const totalLoggedHours = roundToOneDecimal(totalLoggedSeconds / 3600);
+
+    // Agile Flow Metrics (Cycle Time, Lead Time, WIP, Estimation Accuracy)
+    const backlogKeywords = ["backlog", "to do", "todo", "icebox"];
+    const wipCount = activeColumns
+      .filter((col) => {
+        const lower = col.title.trim().toLowerCase();
+        return !doneColumnIds.has(col.id) && !backlogKeywords.some((kw) => lower.includes(kw));
+      })
+      .reduce(
+        (sum, col) => sum + activeCards.filter((c) => c.column_id === col.id).length,
+        0
+      );
+
+    const boardCreatedMs = new Date(board.created_at).getTime();
+    let cycleHoursSum = 0;
+    let cycleSamples = 0;
+    let leadHoursSum = 0;
+    let leadSamples = 0;
+
+    for (const card of completedCardsList) {
+      const completionMs = this.resolveCardCompletionMs(board, card);
+      if (card.start_date) {
+        const startMs = new Date(card.start_date).getTime();
+        if (!Number.isNaN(startMs) && completionMs >= startMs) {
+          cycleHoursSum += (completionMs - startMs) / 3600000;
+          cycleSamples += 1;
+        }
+      }
+      const createdAct = (board.activities ?? []).find(
+        (a) => a.card_id === card.id && a.action_type === "CARD_CREATED"
+      );
+      const leadStartMs = createdAct
+        ? new Date(createdAct.created_at).getTime()
+        : boardCreatedMs;
+      if (!Number.isNaN(leadStartMs) && completionMs >= leadStartMs) {
+        leadHoursSum += (completionMs - leadStartMs) / 3600000;
+        leadSamples += 1;
+      }
+    }
+
+    const avgCycleTimeHours =
+      cycleSamples > 0 ? roundToOneDecimal(cycleHoursSum / cycleSamples) : 0;
+    const avgLeadTimeHours =
+      leadSamples > 0 ? roundToOneDecimal(leadHoursSum / leadSamples) : 0;
+    const estimationAccuracyPct =
+      totalEstimatedHours > 0 && totalLoggedHours > 0
+        ? roundToOneDecimal(
+            Math.max(
+              0,
+              Math.min(
+                100,
+                (1 -
+                  Math.abs(totalEstimatedHours - totalLoggedHours) /
+                    Math.max(totalEstimatedHours, totalLoggedHours)) *
+                  100
+              )
+            )
+          )
+        : 0;
 
     return BoardAnalyticsSchema.parse({
       board_id: board.id,
@@ -258,36 +319,83 @@ export class AnalyticsService {
       total_estimated_hours: totalEstimatedHours,
       total_logged_hours: totalLoggedHours,
       total_pomodoros_completed: totalPomodorosCompleted,
+      velocity_points: completedStoryPoints,
+      throughput_cards: completedCards,
+      wip_count: wipCount,
+      avg_cycle_time_hours: avgCycleTimeHours,
+      avg_lead_time_hours: avgLeadTimeHours,
+      estimation_accuracy_pct: estimationAccuracyPct,
+      burndown_source: "measured_events",
+      cumulative_flow: cardsByColumn.map((c) => ({
+        column_title: c.column_title,
+        card_count: c.card_count,
+        story_points: c.total_story_points,
+      })),
     });
   }
 
-  private buildBurndownSeries(
-    totalStoryPoints: number,
-    completedStoryPoints: number,
-    completedCards: number
-  ): BurndownDataPoint[] {
-    const progressWeights = [0, 0.1, 0.25, 0.45, 0.65, 0.85, 1.0];
-    const series: BurndownDataPoint[] = [];
+  private resolveCardCompletionMs(board: Board, card: Card): number {
+    const moveOrUpdate = (board.activities ?? []).find(
+      (a) =>
+        a.card_id === card.id &&
+        (a.action_type === "CARD_MOVED" || a.action_type === "AUTOMATION_TRIGGERED")
+    );
+    const ts = moveOrUpdate?.created_at ?? card.updated_at;
+    const ms = new Date(ts).getTime();
+    return Number.isNaN(ms) ? Date.now() : ms;
+  }
 
+  private buildBurndownSeries(
+    board: Board,
+    completedCardsList: Card[],
+    totalStoryPoints: number,
+    nowMs: number
+  ): BurndownDataPoint[] {
+    const completionEntries = completedCardsList.map((card) => ({
+      completedAtMs: this.resolveCardCompletionMs(board, card),
+      points: Math.max(0, card.story_points ?? 0),
+    }));
+
+    const dayMs = 24 * 60 * 60 * 1000;
+    const todayUtcEnd = Date.UTC(
+      new Date(nowMs).getUTCFullYear(),
+      new Date(nowMs).getUTCMonth(),
+      new Date(nowMs).getUTCDate(),
+      23,
+      59,
+      59,
+      999
+    );
+
+    const series: BurndownDataPoint[] = [];
     for (let i = 0; i < 7; i++) {
-      const weight = progressWeights[i] ?? 1.0;
+      const daysAgo = 6 - i;
+      const bucketEndMs = todayUtcEnd - daysAgo * dayMs;
+      const label = new Date(bucketEndMs).toISOString().slice(5, 10);
+
+      let completedPts = 0;
+      let completedCount = 0;
+      for (const entry of completionEntries) {
+        if (entry.completedAtMs <= bucketEndMs) {
+          completedPts += entry.points;
+          completedCount += 1;
+        }
+      }
+
       const idealRemaining = Math.max(
         0,
         roundToOneDecimal(totalStoryPoints * (1 - i / 6))
       );
-      const deliveredSoFar = roundToOneDecimal(completedStoryPoints * weight);
-      const actualRemaining =
-        i === 6
-          ? Math.max(0, totalStoryPoints - completedStoryPoints)
-          : Math.max(0, roundToOneDecimal(totalStoryPoints - deliveredSoFar));
-      const completedCardsSoFar =
-        i === 6 ? completedCards : Math.round(completedCards * weight);
+      const actualRemaining = Math.max(
+        0,
+        roundToOneDecimal(totalStoryPoints - completedPts)
+      );
 
       series.push({
-        date: `Day ${i + 1}`,
+        date: label,
         ideal_remaining_points: idealRemaining,
         actual_remaining_points: actualRemaining,
-        completed_cards_count: completedCardsSoFar,
+        completed_cards_count: completedCount,
       });
     }
 
@@ -306,8 +414,10 @@ export class AnalyticsService {
     const aiEngineBaseUrl = (
       process.env.INTERNAL_AI_ENGINE_URL ?? "http://localhost:8001"
     ).replace(/\/+$/, "");
-    const internalToken =
-      process.env.INTERNAL_SERVICE_TOKEN ?? "orca_internal_sync_token_2026";
+    const internalToken = getRequiredSecret(
+      "INTERNAL_SERVICE_TOKEN",
+      "orca_internal_sync_token_2026"
+    );
 
     try {
       const reqPayload = AIAnalyticsRequestSchema.parse({

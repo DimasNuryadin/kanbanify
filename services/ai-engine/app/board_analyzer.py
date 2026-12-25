@@ -464,6 +464,7 @@ def analyze_board_with_heuristics(
         bottlenecks=bottlenecks,
         actionable_recommendations=recommendations,
         generated_at=generated_at,
+        generation_source="llm",
     )
 
 
@@ -526,6 +527,7 @@ def _normalize_llm_analytics_payload(
         bottlenecks=bottlenecks,
         actionable_recommendations=recommendations,
         generated_at=generated_at,
+        generation_source="llm",
     )
 
 

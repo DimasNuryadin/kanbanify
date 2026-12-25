@@ -2,14 +2,101 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  /* Surface & Canvas Tokens (Light) */
+  --kb-canvas: #fafafa;
+  --kb-surface: #ffffff;
+  --kb-surface-muted: #f4f4f5;
+  --kb-surface-elevated: #ffffff;
+
+  /* Text Hierarchy */
+  --kb-text-primary: #18181b;
+  --kb-text-secondary: #52525b;
+  --kb-text-muted: #71717a;
+
+  /* Hairline Borders & Radii */
+  --kb-border: rgba(228, 228, 231, 0.85);
+  --kb-border-strong: rgba(212, 212, 216, 1);
+  --kb-radius-sm: 0.375rem;
+  --kb-radius-md: 0.5rem;
+  --kb-radius-lg: 0.75rem;
+
+  /* Semantic & Accent Colors */
+  --kb-accent: #4f46e5;
+  --kb-accent-hover: #4338ca;
+  --kb-success: #10b981;
+  --kb-warning: #f59e0b;
+  --kb-danger: #ef4444;
+
+  /* Shadows */
+  --kb-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --kb-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.08);
+  --kb-shadow-lg: 0 12px 32px -4px rgba(0, 0, 0, 0.12);
+
+  /* Motion & Z-Index */
+  --kb-duration-fast: 100ms;
+  --kb-duration-base: 160ms;
+  --kb-duration-slow: 260ms;
+  --kb-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --kb-z-header: 30;
+  --kb-z-drawer: 40;
+  --kb-z-modal: 50;
+  --kb-z-palette: 60;
+}
+
+.dark {
+  /* Layered Zinc Elevations (No #000000 flat black) */
+  --kb-canvas: #09090b;
+  --kb-surface: #18181b;
+  --kb-surface-muted: rgba(24, 24, 27, 0.5);
+  --kb-surface-elevated: #27272a;
+
+  --kb-text-primary: #f4f4f5;
+  --kb-text-secondary: #a1a1aa;
+  --kb-text-muted: #71717a;
+
+  --kb-border: rgba(39, 39, 42, 0.85);
+  --kb-border-strong: rgba(63, 63, 70, 0.9);
+
+  --kb-shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  --kb-shadow-md: 0 6px 16px -4px rgba(0, 0, 0, 0.4);
+  --kb-shadow-lg: 0 16px 40px -6px rgba(0, 0, 0, 0.55);
+}
+
 @layer base {
   * {
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-timing-function: var(--kb-ease-out);
   }
 
   body {
+    background-color: var(--kb-canvas);
+    color: var(--kb-text-primary);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@keyframes kb-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-indeterminate {
+  animation: kb-indeterminate 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

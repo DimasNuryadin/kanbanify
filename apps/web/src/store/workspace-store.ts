@@ -35,7 +35,7 @@ import { WSConnectionStatus, boardWsClient } from "@/lib/ws-client";
 import { comparePositions } from "@/lib/fractional-index";
 import { ButlerExecutionToast } from "@/lib/automation-engine";
 
-export type ViewMode = "kanban" | "table" | "calendar" | "analytics" | "graph" | "retro";
+export type ViewMode = "kanban" | "table" | "calendar" | "timeline" | "analytics" | "graph" | "retro";
 export type ThemeMode = "light" | "dark" | "system";
 export type DueFilter = "ALL" | "OVERDUE" | "DUE_SOON" | "COMPLETED" | "NO_DATE";
 

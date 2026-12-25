@@ -35,16 +35,19 @@ export class BoardRealtimeHub {
     const pub = new Redis(url, {
       lazyConnect: true,
       connectTimeout: 1500,
-      maxRetriesPerRequest: 1,
-      retryStrategy: () => null,
+      maxRetriesPerRequest: 2,
+      retryStrategy: (times) => (times <= 5 ? Math.min(times * 250, 3000) : null),
     });
     const sub = new Redis(url, {
       lazyConnect: true,
       connectTimeout: 1500,
-      maxRetriesPerRequest: 1,
-      retryStrategy: () => null,
+      maxRetriesPerRequest: 2,
+      retryStrategy: (times) => (times <= 5 ? Math.min(times * 250, 3000) : null),
     });
 
+    pub.on("ready", () => {
+      this.redisEnabled = true;
+    });
     pub.on("error", () => {
       this.redisEnabled = false;
     });

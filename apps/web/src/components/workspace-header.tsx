@@ -9,34 +9,36 @@ import {
   BarChart3,
   Bell,
   Calendar,
+  CalendarClock,
   Check,
-  Command,
   Download,
   Eye,
   Filter,
+  Home,
   Kanban,
   Laptop,
-  Lock,
+  Layers,
   LogOut,
   Moon,
   Palette,
   PanelLeft,
-  Pencil,
   Plus,
   Radio,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Sun,
   Table2,
+  Timer,
   UserPlus,
   Users,
   Workflow,
   X,
   Zap,
 } from "lucide-react";
-import { BoardRole, Priority, UpdateBoardRequest } from "@kinetix/contracts";
+import { Priority, UpdateBoardRequest } from "@kinetix/contracts";
 import {
   DEMO_USERS,
   DueFilter,
@@ -44,6 +46,8 @@ import {
   useWorkspaceStore,
 } from "@/store/workspace-store";
 import { LABEL_COLOR_MAP } from "@/lib/trello-theme";
+import { apiClient } from "@/lib/api-client";
+import type { Notification } from "@kinetix/contracts";
 
 interface WorkspaceHeaderProps {
   onToggleMockMode: (nextUseMock: boolean) => void;
@@ -118,12 +122,9 @@ export function WorkspaceHeader({
   const setThemeStudioOpen = useWorkspaceStore(
     (s) => s.setThemeStudioOpen
   );
-  const setPomodoroOpen = useWorkspaceStore(
-    (s) => s.setPomodoroOpen
-  );
+  const setPomodoroOpen = useWorkspaceStore((s) => s.setPomodoroOpen);
   const automationRules = useWorkspaceStore((s) => s.automationRules);
   const activeRulesCount = automationRules.filter((r) => r.is_enabled).length;
-  const lastMoveMetrics = useWorkspaceStore((s) => s.lastMoveMetrics);
 
   const presences = useWorkspaceStore((s) => s.presences);
   const isSimulatingCollaborator = useWorkspaceStore(
@@ -141,18 +142,29 @@ export function WorkspaceHeader({
 
   const currentUser = useWorkspaceStore((s) => s.currentUser);
   const activeRole = useWorkspaceStore((s) => s.activeRole);
-  const setActiveRole = useWorkspaceStore((s) => s.setActiveRole);
   const switchDemoUser = useWorkspaceStore((s) => s.switchDemoUser);
-  const setAuthModalOpen = useWorkspaceStore((s) => s.setAuthModalOpen);
   const setShareModalOpen = useWorkspaceStore((s) => s.setShareModalOpen);
   const logout = useWorkspaceStore((s) => s.logout);
   const router = useRouter();
 
-  // User Profile & 1-Click Role Switcher Dropdown
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
-  // Inline Board Title Editing
+  const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement>(null);
+
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (useMockMode) return;
+    apiClient
+      .listNotifications()
+      .then((items) => setNotifications(items))
+      .catch(() => undefined);
+  }, [useMockMode, board.id]);
+
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(board.title);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -176,9 +188,30 @@ export function WorkspaceHeader({
       ) {
         setIsUserMenuOpen(false);
       }
+      if (
+        toolsMenuRef.current &&
+        !toolsMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsToolsMenuOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsFilterOpen(false);
+        setIsUserMenuOpen(false);
+        setIsToolsMenuOpen(false);
+        setIsNotifOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   const handleSaveBoardTitle = async () => {
@@ -225,50 +258,33 @@ export function WorkspaceHeader({
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-xl transition-colors duration-150 dark:border-zinc-800/80 dark:bg-zinc-950/85">
+    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md transition-colors duration-150 dark:border-zinc-800/80 dark:bg-zinc-950/90">
       {/* Top Primary Bar */}
-      <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        {/* Left: Brand, Inline-Editable Board Title, Star Toggle & O(1) Telemetry */}
-        <div className="flex items-center gap-3">
-          {/* 1-Click Workspace Home / Boards Navigation Button */}
+      <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-2 px-3 py-2 sm:px-6">
+        {/* Left: Brand, Sidebar Toggle, Board Title & Star */}
+        <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/boards"
-            title="Return to Workspace Home / All Boards (⬅️ Workspace Home)"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-all hover:border-indigo-400/50 hover:bg-indigo-50/70 hover:text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-200 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-400"
+            aria-label="All Boards"
+            title="All Boards"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-white px-2 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700"
           >
-            <span className="text-sm">🏠</span>
-            <span className="font-bold">Boards</span>
+            <Home className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="hidden sm:inline">Boards</span>
           </Link>
 
-          {/* Sidebar Toggle Button */}
           <button
             type="button"
             onClick={toggleSidebar}
+            aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
             title={isSidebarOpen ? "Collapse sidebar ([)" : "Expand sidebar ([)"}
-            className="flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-zinc-700"
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700"
           >
-            <PanelLeft className="h-4 w-4" />
-            <kbd className="hidden rounded border border-zinc-200 bg-white px-1 py-0.2 font-mono text-[9px] font-medium text-zinc-400 sm:inline dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
-              [
-            </kbd>
+            <PanelLeft className="h-3.5 w-3.5" />
           </button>
 
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/30 bg-gradient-to-br from-indigo-500/20 via-violet-500/15 to-transparent text-indigo-600 shadow-xs dark:border-indigo-400/30 dark:text-indigo-400">
-            <Sparkles className="h-4 w-4" />
-          </div>
-
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                Kanbanify Workspace
-              </span>
-              <span className="text-zinc-300 dark:text-zinc-700">/</span>
-              <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                {activeCards.length} cards · {totalPoints} pts
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1">
               {isEditingTitle ? (
                 <input
                   type="text"
@@ -283,404 +299,444 @@ export function WorkspaceHeader({
                       setIsEditingTitle(false);
                     }
                   }}
-                  className="rounded-md border border-indigo-500 bg-white px-2 py-0.5 text-sm font-semibold tracking-tight text-zinc-900 focus:outline-none sm:text-base dark:bg-zinc-900 dark:text-zinc-100"
+                  className="w-40 sm:w-56 rounded-md border border-indigo-500 bg-white px-2 py-0.5 text-sm font-semibold tracking-tight text-zinc-900 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100"
                 />
               ) : (
                 <button
                   type="button"
                   onClick={() => setIsEditingTitle(true)}
-                  title="Click to rename board inline"
-                  className="-mx-1.5 rounded-md px-1.5 py-0.5 text-left text-sm font-semibold tracking-tight text-zinc-900 transition-colors hover:bg-zinc-100 sm:text-base dark:text-zinc-100 dark:hover:bg-zinc-800/80"
+                  title="Click to rename board"
+                  className="-mx-1 max-w-[130px] sm:max-w-[260px] truncate rounded-md px-1.5 py-0.5 text-left text-sm font-semibold tracking-tight text-zinc-900 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800/80"
                 >
                   {board.title}
                 </button>
               )}
 
-              {/* Star / Favorite Toggle */}
               <button
                 type="button"
                 onClick={() =>
                   onUpdateBoard({ is_starred: !board.is_starred })
                 }
-                title={
-                  board.is_starred
-                    ? "Starred board (Click to unstar)"
-                    : "Click to star this board"
-                }
-                className={`rounded-lg p-1 transition-colors ${
+                aria-label={board.is_starred ? "Unstar board" : "Star board"}
+                title={board.is_starred ? "Unstar board" : "Star board"}
+                className={`shrink-0 rounded-md p-1 transition-colors ${
                   board.is_starred
                     ? "text-amber-500 hover:bg-amber-500/10"
                     : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                 }`}
               >
                 <Star
-                  className={`h-4 w-4 ${
+                  className={`h-3.5 w-3.5 ${
                     board.is_starred ? "fill-amber-400 text-amber-500" : ""
                   }`}
                 />
               </button>
 
-              {/* View-Only Mode Pill when activeRole === "VIEWER" */}
+              <span className="hidden lg:inline-flex items-center font-mono tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400 ml-1">
+                {activeCards.length} cards · {totalPoints} pts
+              </span>
+
               {activeRole === "VIEWER" && (
-                <div
+                <span
                   title="You have read-only Viewer permissions on this board"
-                  className="hidden md:flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-700 shadow-xs dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-300"
+                  className="hidden xl:inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 ml-1"
                 >
-                  <Eye className="h-3.5 w-3.5" />
-                  <span>👁️ View-Only Mode — You have Viewer permissions on this board</span>
-                </div>
+                  <Eye className="h-3 w-3" />
+                  <span>View-Only</span>
+                </span>
               )}
             </div>
           </div>
-
-          {/* Live O(1) Fractional Index Telemetry Pill */}
-          {lastMoveMetrics && (
-            <div
-              title="Last O(1) Fractional Index calculation"
-              className="hidden items-center gap-1.5 rounded-md border border-zinc-200/80 bg-zinc-50 px-2.5 py-1 text-[11px] text-zinc-600 2xl:flex dark:border-zinc-800/80 dark:bg-zinc-900/80 dark:text-zinc-400"
-            >
-              <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                O(1) Index:
-              </span>
-              <code className="font-mono text-zinc-700 dark:text-zinc-300">
-                ({lastMoveMetrics.prevPos ?? "∅"},{" "}
-                {lastMoveMetrics.nextPos ?? "∅"})
-              </code>
-              <span className="text-zinc-400">→</span>
-              <code className="rounded bg-indigo-500/10 px-1.5 py-0.5 font-mono font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
-                &quot;{lastMoveMetrics.computedPos}&quot;
-              </code>
-            </div>
-          )}
         </div>
 
-        {/* Right: Mode Controls, Command Palette, Theme Switcher, Archived Drawer, Board Menu, New Card */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Live Co-Presence Avatar Bar & Simulate Live Collaborator */}
-          <div className="flex items-center gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1 dark:border-zinc-800/80 dark:bg-zinc-900/90">
-            <div className="flex items-center -space-x-1.5">
-              {presences.map((p) => {
+        {/* Right: Presence, Cmd+K, Tools Menu, Share, User Menu, New Card */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {presences.length > 0 && (
+            <div className="hidden lg:flex items-center -space-x-1.5 mr-1">
+              {presences.slice(0, 4).map((p) => {
                 const isEditing = p.status === "EDITING";
-                const isIdle = p.status === "IDLE";
-                const editingCard =
-                  isEditing && p.active_card_id
-                    ? board.cards.find((c) => c.id === p.active_card_id)?.title
-                    : null;
-
                 return (
                   <div
                     key={p.user_id}
-                    className="group/avatar relative"
-                    title={`${p.user_name} (${p.status.toLowerCase()}${
-                      editingCard ? `: editing "${editingCard}"` : ""
-                    })`}
+                    title={`${p.user_name} (${p.status.toLowerCase()})`}
+                    className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-white dark:border-zinc-950 text-[10px] font-bold text-white ${
+                      isEditing ? "ring-2 ring-emerald-500" : ""
+                    }`}
+                    style={{ backgroundColor: p.color }}
                   >
-                    <div
-                      className={`relative flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs transition-all duration-150 ${
-                        isEditing
-                          ? "scale-105 ring-2 ring-violet-500 ring-offset-1 ring-offset-white animate-pulse dark:ring-offset-zinc-950"
-                          : "border-2 border-white dark:border-zinc-950"
-                      }`}
-                      style={{ backgroundColor: p.color }}
-                    >
-                      {p.initials}
-
-                      {/* Status Indicator Dot / Typing Pencil Badge */}
-                      {isEditing ? (
-                        <span className="absolute -right-1 -bottom-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-violet-600 text-white shadow-xs ring-1 ring-white dark:ring-zinc-950">
-                          <Pencil className="h-2 w-2" />
-                        </span>
-                      ) : (
-                        <span
-                          className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
-                            isIdle ? "bg-amber-500" : "bg-emerald-500"
-                          }`}
-                        />
-                      )}
-                    </div>
-
-                    {/* Floating Tooltip */}
-                    <div className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] text-zinc-100 shadow-xl group-hover/avatar:block dark:border-zinc-700 dark:bg-zinc-800">
-                      <div className="font-semibold">{p.user_name}</div>
-                      <div className="text-[10px]">
-                        {isEditing ? (
-                          <span className="text-violet-400">
-                            ⚡ Editing
-                            {editingCard
-                              ? ` "${editingCard.slice(0, 22)}..."`
-                              : " a card..."}
-                          </span>
-                        ) : isIdle ? (
-                          <span className="text-amber-400">💤 Idle</span>
-                        ) : (
-                          <span className="text-emerald-400">
-                            🟢 Viewing board
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    {p.initials}
                   </div>
                 );
               })}
             </div>
-
-            {/* Simulate Live Collaborator Button */}
-            <button
-              type="button"
-              onClick={() => setSimulatingCollaborator(!isSimulatingCollaborator)}
-              title={
-                isSimulatingCollaborator
-                  ? "Collaborator simulation running (Click to stop)"
-                  : "Simulate teammates joining the board and typing in real time"
-              }
-              className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold transition-all duration-150 ${
-                isSimulatingCollaborator
-                  ? "border border-violet-500/50 bg-violet-500/20 text-violet-700 shadow-xs dark:bg-violet-500/25 dark:text-violet-300"
-                  : "text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5 text-violet-500" />
-              <span className="hidden xl:inline">
-                {isSimulatingCollaborator
-                  ? "Simulating Live"
-                  : "Simulate Live Collaborator"}
-              </span>
-              <span className="xl:hidden">
-                {isSimulatingCollaborator ? "Live" : "Simulate"}
-              </span>
-              {isSimulatingCollaborator && (
-                <span className="h-2 w-2 rounded-full bg-violet-500 animate-ping" />
-              )}
-            </button>
-          </div>
-
-          {/* Mock Mode / Live API Toggle Switch + Connection Pill */}
-          <div className="flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50 p-1 dark:border-zinc-800/80 dark:bg-zinc-900/90">
-            <button
-              type="button"
-              onClick={() => onToggleMockMode(true)}
-              className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all duration-150 ${
-                useMockMode
-                  ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  useMockMode ? "bg-amber-500" : "bg-zinc-400"
-                }`}
-              />
-              Mock Mode
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleMockMode(false)}
-              className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all duration-150 ${
-                !useMockMode
-                  ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-            >
-              <Radio
-                className={`h-3 w-3 ${
-                  !useMockMode && wsStatus === "connected"
-                    ? "text-emerald-500"
-                    : !useMockMode
-                      ? "text-indigo-500"
-                      : "text-zinc-400"
-                }`}
-              />
-              Live API
-            </button>
-
-            {useMockMode && (
-              <button
-                type="button"
-                onClick={onResetMockData}
-                title="Reset Mock Board to initial seed data"
-                className="rounded p-1 text-zinc-400 transition-colors hover:bg-zinc-200/60 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          )}
 
           {/* Command Palette Button (Cmd+K) */}
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-600 transition-all duration-150 hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+            aria-label="Open command palette"
+            title="Command Palette (Ctrl+K)"
+            className="flex items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700"
           >
-            <Command className="h-3.5 w-3.5 text-zinc-400" />
-            <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+            <Search className="h-3.5 w-3.5 text-zinc-400" />
+            <kbd className="hidden sm:inline font-mono text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
               ⌘K
             </kbd>
           </button>
 
-          {/* Theme Switcher (Light / Dark / System) */}
-          <div
-            role="group"
-            aria-label="Theme Mode Toggle"
-            className="flex items-center rounded-lg border border-zinc-200/80 bg-zinc-50 p-0.5 dark:border-zinc-800/80 dark:bg-zinc-900/90"
-          >
-            {themeOptions.map((opt) => {
-              const active = themeMode === opt.mode;
-              return (
+          {/* Tools & Power-Ups Popover */}
+          <div className="relative" ref={toolsMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsToolsMenuOpen(!isToolsMenuOpen)}
+              aria-label="Board tools and settings"
+              aria-expanded={isToolsMenuOpen}
+              title="Board tools, automations, theme, webhooks & settings"
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500" />
+              <span className="hidden md:inline">Tools</span>
+              {activeRulesCount + enabledWebhooksCount > 0 && (
+                <span className="rounded-full bg-indigo-500/15 px-1.5 font-mono tabular-nums text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">
+                  {activeRulesCount + enabledWebhooksCount}
+                </span>
+              )}
+            </button>
+
+            {isToolsMenuOpen && (
+              <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-zinc-200/90 bg-white p-2 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Board Power-Ups
+                </div>
+                <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setAutomationModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Zap className="h-3.5 w-3.5 text-amber-500" />
+                      Automation Rules
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] text-zinc-400">
+                      {activeRulesCount}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setWebhooksModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Bell className="h-3.5 w-3.5 text-indigo-500" />
+                      Webhooks
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] text-zinc-400">
+                      {enabledWebhooksCount}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setCustomFieldsModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Layers className="h-3.5 w-3.5 text-indigo-500" />
+                      Custom Fields
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] text-zinc-400">
+                      {board.custom_fields?.length ?? 0}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setPomodoroOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Timer className="h-3.5 w-3.5 text-rose-500" />
+                      Pomodoro Focus
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setImportExportModalOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Download className="h-3.5 w-3.5 text-zinc-500" />
+                      Import / Export
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setArchivedDrawerOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Archive className="h-3.5 w-3.5 text-amber-500" />
+                      Archived Items
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] text-zinc-400">
+                      {archivedCount}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="my-1.5 border-t border-zinc-100 dark:border-zinc-800" />
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Appearance & Sync
+                </div>
+                <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setThemeStudioOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+                    Theme Studio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsToolsMenuOpen(false);
+                      setBoardMenuOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <Palette className="h-3.5 w-3.5 text-zinc-500" />
+                    Board Menu & Labels
+                  </button>
+                </div>
+
+                <div className="mt-2 flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+                  {themeOptions.map((opt) => {
+                    const active = themeMode === opt.mode;
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        onClick={() => setThemeMode(opt.mode)}
+                        className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                          active
+                            ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
+                            : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                        }`}
+                      >
+                        {opt.icon}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-2 flex items-center gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+                  <button
+                    type="button"
+                    onClick={() => onToggleMockMode(true)}
+                    className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                      useMockMode
+                        ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
+                        : "text-zinc-500"
+                    }`}
+                  >
+                    Mock
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleMockMode(false)}
+                    className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                      !useMockMode
+                        ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
+                        : "text-zinc-500"
+                    }`}
+                  >
+                    <Radio
+                      className={`h-3 w-3 ${
+                        !useMockMode && wsStatus === "connected"
+                          ? "text-emerald-500"
+                          : "text-indigo-500"
+                      }`}
+                    />
+                    Live API
+                  </button>
+                  {useMockMode && (
+                    <button
+                      type="button"
+                      onClick={onResetMockData}
+                      aria-label="Reset mock data"
+                      title="Reset Mock Data"
+                      className="rounded p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
                 <button
-                  key={opt.mode}
                   type="button"
-                  onClick={() => setThemeMode(opt.mode)}
-                  title={`${opt.label} Mode`}
-                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all duration-150 ${
-                    active
-                      ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
-                      : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  onClick={() =>
+                    setSimulatingCollaborator(!isSimulatingCollaborator)
+                  }
+                  className={`mt-1.5 flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    isSimulatingCollaborator
+                      ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   }`}
                 >
-                  {opt.icon}
-                  <span className="hidden lg:inline">{opt.label}</span>
+                  <span className="flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5" />
+                    Simulate Live Collaborator
+                  </span>
+                  <span className="text-[10px] font-mono">
+                    {isSimulatingCollaborator ? "ON" : "OFF"}
+                  </span>
                 </button>
-              );
-            })}
+              </div>
+            )}
           </div>
 
-          {/* Archived Items Drawer Button */}
-          <button
-            type="button"
-            onClick={() => setArchivedDrawerOpen(true)}
-            title="View archived cards and lists"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-zinc-700"
-          >
-            <Archive className="h-3.5 w-3.5 text-amber-500" />
-            <span className="hidden md:inline">Archived</span>
-            {archivedCount > 0 && (
-              <span className="rounded-full bg-amber-500/15 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300">
-                {archivedCount}
-              </span>
+          {/* Notification Center */}
+          <div className="relative" ref={notifRef}>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isNotifOpen;
+                setIsNotifOpen(next);
+                if (next && !useMockMode) {
+                  apiClient
+                    .listNotifications()
+                    .then((items) => setNotifications(items))
+                    .catch(() => undefined);
+                }
+              }}
+              aria-label="Notifications"
+              title="Notifications"
+              className="relative flex items-center justify-center rounded-lg border border-zinc-200/80 bg-zinc-50 p-1.5 text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {notifications.some((n) => !n.is_read) && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-bold text-white">
+                  {notifications.filter((n) => !n.is_read).length}
+                </span>
+              )}
+            </button>
+
+            {isNotifOpen && (
+              <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-zinc-200/90 bg-white p-3 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="mb-2 flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
+                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    Notifications
+                  </span>
+                  {notifications.some((n) => !n.is_read) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifications((prev) =>
+                          prev.map((n) => ({ ...n, is_read: true }))
+                        );
+                        if (!useMockMode) {
+                          void apiClient.markAllNotificationsRead().catch(() => undefined);
+                        }
+                      }}
+                      className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                {notifications.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                    You&apos;re all caught up. Mentions and due reminders appear here.
+                  </p>
+                ) : (
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto">
+                    {notifications.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          setNotifications((prev) =>
+                            prev.map((item) =>
+                              item.id === n.id ? { ...item, is_read: true } : item
+                            )
+                          );
+                          if (!useMockMode) {
+                            void apiClient.markNotificationRead(n.id).catch(() => undefined);
+                          }
+                        }}
+                        className={`w-full rounded-lg border p-2 text-left text-xs transition-colors ${
+                          n.is_read
+                            ? "border-zinc-200/60 bg-zinc-50/50 text-zinc-500 dark:border-zinc-800/60 dark:bg-zinc-950/40 dark:text-zinc-400"
+                            : "border-indigo-500/30 bg-indigo-500/5 text-zinc-900 dark:text-zinc-100"
+                        }`}
+                      >
+                        <div className="font-semibold">{n.title}</div>
+                        <div className="mt-0.5 text-[11px] opacity-80 line-clamp-2">
+                          {n.message}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-          </button>
+          </div>
 
-          {/* Trello Butler Automation Center Button */}
-          <button
-            type="button"
-            onClick={() => setAutomationModalOpen(true)}
-            title="Open Kanbanify Butler Automation Center"
-            className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 dark:hover:bg-amber-400/20"
-          >
-            <Zap className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-            <span className="hidden sm:inline">Automation</span>
-            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.2 font-mono text-[10px] font-bold text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">
-              {activeRulesCount}
-            </span>
-          </button>
-
-          {/* Outbound Webhook & Chat Integrations Modal Button */}
-          <button
-            type="button"
-            onClick={() => setWebhooksModalOpen(true)}
-            title="Configure Slack, Discord, and Custom Webhook Integrations"
-            className="flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-300 dark:hover:bg-indigo-400/20"
-          >
-            <Bell className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
-            <span className="hidden sm:inline">Webhooks</span>
-            {enabledWebhooksCount > 0 && (
-              <span className="rounded-full bg-indigo-500/20 px-1.5 py-0.2 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
-                {enabledWebhooksCount}
-              </span>
-            )}
-          </button>
-
-          {/* Import / Export Button */}
-          <button
-            type="button"
-            onClick={() => setImportExportModalOpen(true)}
-            title="Import Trello JSON or Export Board as CSV / JSON"
-            className="flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-300 dark:hover:bg-indigo-400/20"
-          >
-            <Download className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
-            <span className="hidden sm:inline">📥 Import / 📤 Export</span>
-          </button>
-
-          {/* Trello Custom Fields Power-Up Modal Button */}
-          <button
-            type="button"
-            onClick={() => setCustomFieldsModalOpen(true)}
-            title="Configure Board Custom Fields Power-Up"
-            className="flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-300 dark:hover:bg-indigo-400/20"
-          >
-            <span>🧩</span>
-            <span className="hidden sm:inline">Fields</span>
-            <span className="rounded-full bg-indigo-500/20 px-1.5 py-0.2 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
-              {board.custom_fields?.length ?? 0}
-            </span>
-          </button>
-
-          {/* Glassmorphism Theme Studio Drawer Button */}
-          <button
-            type="button"
-            onClick={() => setThemeStudioOpen(true)}
-            title="Open Glassmorphism & Theme Customization Studio"
-            className="flex items-center gap-1.5 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-700 transition-colors hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-400/10 dark:text-purple-300 dark:hover:bg-purple-400/20"
-          >
-            <span>🎨</span>
-            <span className="hidden sm:inline">Theme</span>
-          </button>
-
-          {/* Phase 8 Pomodoro Focus Timer Dock Button */}
-          <button
-            type="button"
-            onClick={() => setPomodoroOpen(true)}
-            title="Open Pomodoro Focus Timer Dock"
-            className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-500/20 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300 dark:hover:bg-rose-400/20"
-          >
-            <span>🍅</span>
-            <span className="hidden sm:inline">Pomodoro</span>
-          </button>
-
-          {/* Board Menu / Background Picker Button */}
-          <button
-            type="button"
-            onClick={() => setBoardMenuOpen(true)}
-            title="Board Menu, Backgrounds & Labels"
-            className="flex items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-zinc-700"
-          >
-            <Palette className="h-3.5 w-3.5 text-indigo-500" />
-            <span className="hidden md:inline">Board Menu</span>
-          </button>
-
-          {/* Prominent Trello-Style "👤+ Share" Button */}
+          {/* Share Button */}
           <button
             type="button"
             onClick={() => setShareModalOpen(true)}
-            title="Share Board, Invite Members & Manage Roles"
-            className="flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-all hover:bg-indigo-500/20 active:scale-[0.99] dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-300 dark:hover:bg-indigo-400/20"
+            aria-label="Share board"
+            title="Share Board & Manage Members"
+            className="flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-300"
           >
-            <UserPlus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>👤+ Share</span>
-            <span className="rounded-full bg-indigo-600/20 px-1.5 py-0.2 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200">
-              {board.members.length}
-            </span>
+            <UserPlus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Share</span>
           </button>
 
-          {/* Current User Profile & Instant Role Switcher Pill */}
+          {/* User Profile & Role Switcher */}
           <div className="relative" ref={userMenuRef}>
             <button
               type="button"
               onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-              className="flex items-center gap-2 rounded-xl border border-zinc-200/90 bg-white p-1 pr-2.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700"
+              aria-label="Account and role menu"
+              aria-expanded={isUserMenuOpen}
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-white p-1 pr-2 text-xs font-medium text-zinc-700 shadow-2xs transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700"
             >
               <div
-                className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white shadow-xs"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white"
                 style={{ backgroundColor: currentUser.color || "#6366f1" }}
               >
                 {currentUser.initials}
               </div>
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100 hidden sm:inline">
+              <span className="hidden md:inline font-medium text-zinc-900 dark:text-zinc-100">
                 {currentUser.name}
               </span>
-              {/* Color-Coded Role Badge */}
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                className={`hidden sm:inline rounded-full px-1.5 py-0.2 text-[10px] font-semibold border ${
                   activeRole === "ADMIN"
                     ? "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
                     : activeRole === "EDITOR"
@@ -688,41 +744,26 @@ export function WorkspaceHeader({
                       : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                 }`}
               >
-                {activeRole === "ADMIN" && "👑 Admin"}
-                {activeRole === "EDITOR" && "✏️ Editor"}
-                {activeRole === "VIEWER" && "👁️ Viewer (Read-Only)"}
+                {activeRole === "ADMIN"
+                  ? "Admin"
+                  : activeRole === "EDITOR"
+                    ? "Editor"
+                    : "Viewer"}
               </span>
             </button>
 
-            {/* User Dropdown Menu */}
             {isUserMenuOpen && (
-              <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-zinc-200/90 bg-white p-3 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-                {/* User Info Header with Avatar, Name, Email and Role Badge */}
-                <div className="flex items-center gap-3 border-b border-zinc-100 pb-3 mb-3 dark:border-zinc-800">
+              <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-zinc-200/90 bg-white p-3 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex items-center gap-2.5 border-b border-zinc-100 pb-2.5 mb-2.5 dark:border-zinc-800">
                   <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white shadow-sm ring-2 ring-indigo-500/20"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
                     style={{ backgroundColor: currentUser.color || "#6366f1" }}
                   >
                     {currentUser.initials}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                        {currentUser.name}
-                      </span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold border shrink-0 ${
-                          activeRole === "ADMIN"
-                            ? "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
-                            : activeRole === "EDITOR"
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                        }`}
-                      >
-                        {activeRole === "ADMIN" && "👑 Admin"}
-                        {activeRole === "EDITOR" && "✏️ Editor"}
-                        {activeRole === "VIEWER" && "👁️ Viewer"}
-                      </span>
+                    <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                      {currentUser.name}
                     </div>
                     <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                       {currentUser.email}
@@ -730,14 +771,9 @@ export function WorkspaceHeader({
                   </div>
                 </div>
 
-                {/* ⚡ 1-Click Instant Demo Account / Role Switcher */}
                 <div className="mb-2">
-                  <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1">
-                      <Zap className="h-3 w-3 text-amber-500 fill-amber-500" />
-                      ⚡ 1-Click Persona Switcher
-                    </span>
-                    <span className="text-[9px] font-normal text-zinc-400 lowercase">instant</span>
+                  <div className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">
+                    Demo Persona Switcher
                   </div>
                   <div className="space-y-1">
                     {DEMO_USERS.map((demo) => {
@@ -750,33 +786,15 @@ export function WorkspaceHeader({
                             switchDemoUser(demo);
                             setIsUserMenuOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between rounded-xl px-2.5 py-2 text-xs transition-colors ${
+                          className={`w-full flex items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors ${
                             isSelected
-                              ? "bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 ring-1 ring-indigo-500/30"
-                              : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80"
+                              ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+                              : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white shadow-xs"
-                              style={{ backgroundColor: demo.color }}
-                            >
-                              {demo.initials}
-                            </div>
-                            <span className="truncate">{demo.name}</span>
-                          </div>
-                          <span
-                            className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold border ${
-                              demo.default_role === "ADMIN"
-                                ? "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
-                                : demo.default_role === "EDITOR"
-                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                  : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                            }`}
-                          >
-                            {demo.default_role === "ADMIN" && "👑 Admin"}
-                            {demo.default_role === "EDITOR" && "✏️ Editor"}
-                            {demo.default_role === "VIEWER" && "👁️ Viewer"}
+                          <span className="truncate">{demo.name}</span>
+                          <span className="text-[10px] font-mono text-zinc-400">
+                            {demo.default_role}
                           </span>
                         </button>
                       );
@@ -784,55 +802,18 @@ export function WorkspaceHeader({
                   </div>
                 </div>
 
-                {/* Direct Role Simulation Override */}
-                <div className="border-t border-zinc-100 pt-2 mb-2 dark:border-zinc-800">
-                  <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
-                    Active Board Role Override
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(["ADMIN", "EDITOR", "VIEWER"] as BoardRole[]).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => {
-                          setActiveRole(r);
-                          setIsUserMenuOpen(false);
-                        }}
-                        className={`rounded-lg py-1.5 text-[10px] font-bold border transition-all ${
-                          activeRole === r
-                            ? "ring-2 ring-indigo-500 border-transparent bg-indigo-600 text-white shadow-xs"
-                            : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                        }`}
-                      >
-                        {r === "ADMIN" && "👑 Admin"}
-                        {r === "EDITOR" && "✏️ Editor"}
-                        {r === "VIEWER" && "👁️ Viewer"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Prominent Red-Tinted Logout Button */}
-                <div className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                <div className="border-t border-zinc-100 pt-2 dark:border-zinc-800">
                   <button
                     type="button"
                     onClick={() => {
                       setIsUserMenuOpen(false);
                       logout();
-                      let inviteParam = "";
-                      if (typeof window !== "undefined") {
-                        const searchParams = new URLSearchParams(window.location.search);
-                        const invite = searchParams.get("invite");
-                        if (invite) {
-                          inviteParam = `?invite=${encodeURIComponent(invite)}`;
-                        }
-                      }
-                      router.replace(`/login${inviteParam}`);
+                      router.replace("/login");
                     }}
-                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-red-500/10 border border-red-500/20 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-500/20 hover:text-red-700 active:scale-[0.99] transition-all dark:bg-red-500/15 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/25"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-500/20 dark:text-red-400"
                   >
-                    <LogOut className="h-4 w-4" />
-                    <span>🚪 Log Out of Kanbanify</span>
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Log Out</span>
                   </button>
                 </div>
               </div>
@@ -840,41 +821,38 @@ export function WorkspaceHeader({
           </div>
 
           {/* Primary CTA: New Card */}
-          {activeRole !== "VIEWER" ? (
-            <button
-              type="button"
-              onClick={() => openCreateCardModal(null)}
-              className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-all duration-150 hover:bg-zinc-800 active:scale-[0.99] dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>New Card</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              title="You have Viewer permissions on this board (Read-Only)"
-              className="flex items-center gap-1.5 rounded-lg bg-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-400 opacity-60 cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-500"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>New Card</span>
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={activeRole === "VIEWER"}
+            onClick={() => openCreateCardModal(null)}
+            aria-label="New Card"
+            title={
+              activeRole === "VIEWER"
+                ? "Viewer role has read-only permissions"
+                : "Create a new card"
+            }
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium shadow-2xs transition-all duration-100 active:scale-[0.98] ${
+              activeRole === "VIEWER"
+                ? "bg-zinc-200 text-zinc-400 cursor-not-allowed dark:bg-zinc-800 dark:text-zinc-500"
+                : "bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">New Card</span>
+          </button>
         </div>
       </div>
 
-      {/* Sub-navigation Bar: View Switcher, Member Avatar Stack, Filter Popover & Search */}
-      <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3 border-t border-zinc-200/60 px-4 py-2 sm:px-6 dark:border-zinc-800/60">
-        {/* Left: View Switcher (Board / Table / Calendar) + Member Avatar Stack */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* 3-Way View Switcher */}
-          <div className="flex items-center rounded-lg border border-zinc-200/80 bg-zinc-50 p-0.5 dark:border-zinc-800/80 dark:bg-zinc-900/90">
+      {/* Sub-navigation Bar: Scrollable View Switcher, Filters & Search */}
+      <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-2 border-t border-zinc-200/60 px-3 py-1.5 sm:px-6 dark:border-zinc-800/60">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex items-center overflow-x-auto max-w-full rounded-lg border border-zinc-200/80 bg-zinc-50 p-0.5 dark:border-zinc-800/80 dark:bg-zinc-900/90">
             <button
               type="button"
               onClick={() => setViewMode("kanban")}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 viewMode === "kanban"
-                  ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
+                  ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
@@ -884,9 +862,9 @@ export function WorkspaceHeader({
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 viewMode === "table"
-                  ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
+                  ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
@@ -896,9 +874,9 @@ export function WorkspaceHeader({
             <button
               type="button"
               onClick={() => setViewMode("calendar")}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 viewMode === "calendar"
-                  ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
+                  ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
@@ -907,44 +885,55 @@ export function WorkspaceHeader({
             </button>
             <button
               type="button"
-              onClick={() => setViewMode("analytics")}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
-                viewMode === "analytics"
-                  ? "bg-white text-indigo-600 shadow-xs dark:bg-zinc-800 dark:text-indigo-300"
+              onClick={() => setViewMode("timeline")}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewMode === "timeline"
+                  ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
-              <BarChart3 className="h-3.5 w-3.5 text-indigo-500" />
-              <span>📊 Analytics</span>
+              <CalendarClock className="h-3.5 w-3.5" />
+              <span>Timeline</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("analytics")}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewMode === "analytics"
+                  ? "bg-white text-indigo-600 shadow-2xs dark:bg-zinc-800 dark:text-indigo-300"
+                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }`}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              <span>Analytics</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("graph")}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 viewMode === "graph"
-                  ? "bg-white text-rose-600 shadow-xs dark:bg-zinc-800 dark:text-rose-300"
+                  ? "bg-white text-rose-600 shadow-2xs dark:bg-zinc-800 dark:text-rose-300"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
-              <Workflow className="h-3.5 w-3.5 text-rose-500" />
-              <span>🕸️ Graph</span>
+              <Workflow className="h-3.5 w-3.5" />
+              <span>Graph</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("retro")}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 viewMode === "retro"
-                  ? "bg-white text-emerald-600 shadow-xs dark:bg-zinc-800 dark:text-emerald-300"
+                  ? "bg-white text-emerald-600 shadow-2xs dark:bg-zinc-800 dark:text-emerald-300"
                   : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
-              <RotateCcw className="h-3.5 w-3.5 text-emerald-500" />
-              <span>🔄 Retro</span>
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Retro</span>
             </button>
           </div>
 
-          {/* Member Avatar Stack (Click to filter by member!) */}
-          <div className="flex items-center gap-1.5">
+          <div className="hidden lg:flex items-center gap-1.5">
             <div className="flex -space-x-1.5">
               {board.members.map((member) => {
                 const isSelected = memberFilterId === member.id;
@@ -955,8 +944,8 @@ export function WorkspaceHeader({
                     onClick={() =>
                       setMemberFilterId(isSelected ? null : member.id)
                     }
-                    title={`Filter by ${member.name} (${member.email})`}
-                    className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full border-2 text-[11px] font-bold text-white transition-transform hover:z-10 hover:scale-110 ${
+                    title={`Filter by ${member.name}`}
+                    className={`relative inline-flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold text-white transition-transform hover:z-10 hover:scale-110 ${
                       isSelected
                         ? "z-10 scale-110 border-indigo-500 ring-2 ring-indigo-500/40"
                         : "border-white dark:border-zinc-950"
@@ -968,66 +957,50 @@ export function WorkspaceHeader({
                 );
               })}
             </div>
-
-            {memberFilterId && (
-              <button
-                type="button"
-                onClick={() => setMemberFilterId(null)}
-                className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
-              >
-                <span>
-                  {
-                    board.members.find((m) => m.id === memberFilterId)
-                      ?.initials
-                  }
-                </span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
           </div>
 
-          {/* Blocker Radar Quick Toggle */}
           <button
             type="button"
             onClick={() => setOnlyBlockedFilter(!onlyBlockedFilter)}
-            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-all duration-150 ${
+            aria-label="Filter blocked cards"
+            className={`hidden md:flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
               onlyBlockedFilter
-                ? "border-red-500/40 bg-red-500/10 text-red-600 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-300"
-                : "border-zinc-200/80 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/80 dark:text-zinc-400"
+                ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-300"
+                : "border-zinc-200/80 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-400"
             }`}
           >
             <AlertTriangle className="h-3 w-3 text-red-500" />
-            <span className="hidden sm:inline">Blockers</span>
-            <span className="rounded bg-red-500/15 px-1 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+            <span>Blockers</span>
+            <span className="font-mono tabular-nums text-[10px] font-semibold text-red-600 dark:text-red-400">
               {blockedCount}
             </span>
           </button>
         </div>
 
-        {/* Right: Filter Popover + Quick Search */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Rich Filter Popover */}
+        {/* Right: Filter Popover + Compact Search */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <div className="relative" ref={filterPopoverRef}>
             <button
               type="button"
               onClick={() => setIsFilterOpen(!isFilterOpen)}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              aria-label="Filter board cards"
+              className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
                 activeFilterCount > 0 || isFilterOpen
                   ? "border-indigo-500/50 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-                  : "border-zinc-200/80 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:text-zinc-300"
+                  : "border-zinc-200/80 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-300"
               }`}
             >
               <Filter className="h-3.5 w-3.5" />
-              <span>Filter</span>
+              <span className="hidden sm:inline">Filter</span>
               {activeFilterCount > 0 && (
-                <span className="rounded-full bg-indigo-600 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
+                <span className="rounded-full bg-indigo-600 px-1.5 font-mono tabular-nums text-[10px] font-bold text-white">
                   {activeFilterCount}
                 </span>
               )}
             </button>
 
             {isFilterOpen && (
-              <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="absolute right-0 z-50 mt-2 w-72 sm:w-80 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="mb-3 flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
                   <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                     Filter Board Cards
@@ -1044,7 +1017,6 @@ export function WorkspaceHeader({
                 </div>
 
                 <div className="space-y-4">
-                  {/* Labels Filter */}
                   <div>
                     <label className="mb-1.5 block text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
                       Color Labels
@@ -1081,7 +1053,6 @@ export function WorkspaceHeader({
                     </div>
                   </div>
 
-                  {/* Priority Filter */}
                   <div>
                     <label className="mb-1.5 block text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
                       Priority
@@ -1107,7 +1078,6 @@ export function WorkspaceHeader({
                     </div>
                   </div>
 
-                  {/* Due Date Status Filter */}
                   <div>
                     <label className="mb-1.5 block text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
                       Due Date Status
@@ -1137,19 +1107,19 @@ export function WorkspaceHeader({
             )}
           </div>
 
-          {/* Search Input */}
-          <div className="relative w-52 sm:w-64">
+          <div className="relative hidden sm:block w-44 md:w-56">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search cards, labels, tags..."
-              className="w-full rounded-lg border border-zinc-200/80 bg-zinc-50 py-1 pr-7 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800/80 dark:bg-zinc-900/90 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400 dark:focus:bg-zinc-900"
+              placeholder="Search cards..."
+              className="w-full rounded-lg border border-zinc-200/80 bg-zinc-50 py-1 pr-7 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400"
             />
             {searchQuery && (
               <button
                 type="button"
+                aria-label="Clear search"
                 onClick={() => setSearchQuery("")}
                 className="absolute top-1/2 right-2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
               >
@@ -1172,6 +1142,7 @@ export function WorkspaceHeader({
           </div>
           <button
             type="button"
+            aria-label="Dismiss fallback notice"
             onClick={() => setFallbackNotice(null)}
             className="rounded p-0.5 hover:bg-amber-500/20"
           >

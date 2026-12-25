@@ -40,11 +40,11 @@ export function AuthGuard({ children }: AuthGuardProps) {
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-zinc-950 text-white p-6 select-none">
         <div className="flex flex-col items-center space-y-5 max-w-sm text-center animate-in fade-in duration-300">
           <div className="relative">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-violet-600 flex items-center justify-center shadow-xl shadow-indigo-500/20 animate-pulse">
-              <Kanban className="w-8 h-8 text-white" />
+            <div className="w-14 h-14 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-xs">
+              <Kanban className="w-7 h-7 text-indigo-400" />
             </div>
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center border-2 border-zinc-950 shadow-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-white" />
+            <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center border-2 border-zinc-950 shadow-xs">
+              <ShieldCheck className="w-3 h-3 text-white" />
             </div>
           </div>
 

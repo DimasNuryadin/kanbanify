@@ -112,7 +112,7 @@ export function CommandPalette({
       {
         id: "create-card",
         group: "Actions",
-        label: "Create New Trello Card",
+        label: "Create New Card",
         shortcut: "C",
         icon: <Plus className="h-4 w-4 text-indigo-500" />,
         action: run(() => openCreateCardModal(null)),
@@ -162,7 +162,7 @@ export function CommandPalette({
       {
         id: "view-kanban",
         group: "Workspace Views",
-        label: "Switch to Trello Board View",
+        label: "Switch to Board View",
         shortcut: "V B",
         icon: <Kanban className="h-4 w-4 text-zinc-500" />,
         action: run(() => setViewMode("kanban")),
@@ -194,7 +194,7 @@ export function CommandPalette({
       {
         id: "open-import-export",
         group: "Actions",
-        label: "📥 Import Trello JSON / 📤 Export Board as CSV or JSON",
+        label: "Import JSON / Export Board as CSV or JSON",
         shortcut: "I E",
         icon: <Download className="h-4 w-4 text-indigo-500" />,
         action: run(() => setImportExportModalOpen(true)),
@@ -274,7 +274,7 @@ export function CommandPalette({
       {
         id: "open-automation-modal",
         group: "Butler Automation",
-        label: "⚡ Open Trello Butler Automation Center (AI Rules & Triggers)",
+        label: "Open Kanbanify Butler Automation Center",
         shortcut: "⚡",
         icon: <Zap className="h-4 w-4 text-amber-500" />,
         action: run(() => setAutomationModalOpen(true)),

@@ -582,15 +582,20 @@ export function CardDetailDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-950/60 px-3 py-8 backdrop-blur-xs sm:px-6 sm:py-12">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={card.title}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-zinc-950/60 px-3 py-6 backdrop-blur-xs sm:px-6 sm:py-10"
+    >
       {/* Backdrop click receiver */}
       <div
         onClick={() => setSelectedCardId(null)}
         className="fixed inset-0 -z-10"
       />
 
-      {/* Centered 2-Column Trello Card Modal */}
-      <div className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+      {/* Centered 2-Column Card Modal */}
+      <div className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-zinc-200/90 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
         {/* Archived Banner (if card is archived) */}
         {card.is_archived && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/15 px-6 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
@@ -711,16 +716,13 @@ export function CardDetailDrawer({
                   Watching
                 </span>
               )}
-
-              <span className="font-mono text-[11px] text-zinc-400">
-                pos: {card.position}
-              </span>
             </div>
           </div>
 
           {!hasCover && (
             <button
               type="button"
+              aria-label="Close card details"
               onClick={() => setSelectedCardId(null)}
               className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
             >
@@ -1952,7 +1954,62 @@ export function CardDetailDrawer({
 
                 {/* Attachment Popover */}
                 {activePopover === "attachment" && (
-                  <form onSubmit={handleAddAttachment} className="space-y-2.5">
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                        Upload File (max 10 MB)
+                      </label>
+                      <input
+                        type="file"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = async () => {
+                            const dataUrl = String(reader.result || "");
+                            const base64 = dataUrl.split(",")[1] ?? "";
+                            if (!base64) return;
+                            if (!useMockMode) {
+                              try {
+                                const uploaded = await apiClient.uploadCardAttachment(
+                                  card.id,
+                                  {
+                                    name: file.name,
+                                    mime_type: file.type || "application/octet-stream",
+                                    content_base64: base64,
+                                  }
+                                );
+                                await onUpdateCard(card.id, {
+                                  attachments: [...card.attachments, uploaded],
+                                });
+                                setActivePopover(null);
+                                return;
+                              } catch {
+                                // fallback below if offline
+                              }
+                            }
+                            await onUpdateCard(card.id, {
+                              attachments: [
+                                ...card.attachments,
+                                {
+                                  id: `att-${Date.now()}`,
+                                  name: file.name,
+                                  url: dataUrl,
+                                  type: file.type.startsWith("image/") ? "image" : "file",
+                                  size_bytes: file.size,
+                                  mime_type: file.type || null,
+                                  created_at: new Date().toISOString(),
+                                },
+                              ],
+                            });
+                            setActivePopover(null);
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                        className="w-full text-[11px] text-zinc-600 dark:text-zinc-300 file:mr-2 file:rounded-md file:border-0 file:bg-indigo-500/10 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-indigo-600 dark:file:text-indigo-300"
+                      />
+                    </div>
+                    <form onSubmit={handleAddAttachment} className="space-y-2.5 border-t border-zinc-200/70 pt-2.5 dark:border-zinc-800">
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
                         Link or Image URL
@@ -1983,9 +2040,10 @@ export function CardDetailDrawer({
                       type="submit"
                       className="w-full rounded-lg bg-indigo-600 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
                     >
-                      Attach
+                      Attach Link
                     </button>
                   </form>
+                  </div>
                 )}
 
                 {/* Cover Popover */}

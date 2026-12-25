@@ -790,9 +790,10 @@ export function RetroView() {
                             {!isViewer && (
                               <button
                                 type="button"
+                                aria-label="Delete retro note"
                                 title="Delete retro note"
                                 onClick={() => handleDeleteItem(item.id)}
-                                className="rounded p-1 text-zinc-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-500"
+                                className="rounded p-1 text-zinc-400 opacity-75 transition-opacity group-hover:opacity-100 hover:bg-rose-500/10 hover:text-rose-500 focus:opacity-100"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>

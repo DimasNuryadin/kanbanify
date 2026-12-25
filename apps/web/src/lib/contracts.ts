@@ -58,6 +58,9 @@ export const AutomationTriggerTypeEnum = z.enum([
   "WHEN_CHECKLIST_COMPLETED",
   "WHEN_PRIORITY_CHANGED",
   "WHEN_LABEL_ADDED",
+  "SCHEDULED_DAILY",
+  "DUE_DATE_APPROACHING",
+  "DUE_DATE_OVERDUE",
 ]);
 export type AutomationTriggerType = z.infer<typeof AutomationTriggerTypeEnum>;
 
@@ -224,56 +227,8 @@ export const DEFAULT_WORKSPACE = {
 
 export const DEFAULT_BOARD_TEMPLATES = [
   {
-    id: "template-agile-sprint",
-    name: "🚀 Agile Sprint & Engineering Roadmap",
-    description: "Agile 2-week sprint board with Backlog, Sprint Ready, In Progress, Code Review, and Done columns with story points and custom fields.",
-    category: "ENGINEERING" as const,
-    background: {
-      type: "gradient" as const,
-      value: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%)",
-    },
-    default_columns: ["Backlog", "Sprint Ready", "In Progress", "Code Review", "Done"],
-    sample_cards_count: 5,
-  },
-  {
-    id: "template-marketing-campaign",
-    name: "📣 Marketing Campaign & Content Calendar",
-    description: "Campaign pipeline for content ideas, drafting, design & asset review, scheduling, and publication.",
-    category: "MARKETING" as const,
-    background: {
-      type: "gradient" as const,
-      value: "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #831843 100%)",
-    },
-    default_columns: ["Ideas", "Drafting", "Design & Assets", "Scheduled", "Published"],
-    sample_cards_count: 4,
-  },
-  {
-    id: "template-bug-tracker",
-    name: "🐛 Bug Triage & QA Tracker",
-    description: "Systematic defect triage and QA verification workflow from report to reproduction, fix, and resolution.",
-    category: "ENGINEERING" as const,
-    background: {
-      type: "gradient" as const,
-      value: "linear-gradient(135deg, #7c2d12 0%, #b91c1c 50%, #701a75 100%)",
-    },
-    default_columns: ["Reported", "Reproducing", "Fixing", "QA Verification", "Resolved"],
-    sample_cards_count: 4,
-  },
-  {
-    id: "template-product-discovery",
-    name: "🎯 Product Discovery & OKR Tracker",
-    description: "Quarterly OKR and product discovery pipeline aligning strategic objectives, key results, validation, and shipped releases.",
-    category: "PRODUCT" as const,
-    background: {
-      type: "gradient" as const,
-      value: "linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%)",
-    },
-    default_columns: ["Objectives", "Key Results", "Validating", "Shipped"],
-    sample_cards_count: 4,
-  },
-  {
     id: "template-engineering-sprint",
-    name: "Engineering Sprint (Classic)",
+    name: "Engineering Sprint",
     description: "Agile 2-week sprint board with Backlog, In Progress, Review, and Done columns with Butler automation.",
     category: "ENGINEERING" as const,
     background: {
@@ -285,7 +240,7 @@ export const DEFAULT_BOARD_TEMPLATES = [
   },
   {
     id: "template-marketing-launch",
-    name: "Marketing Launch (Classic)",
+    name: "Marketing Launch",
     description: "Campaign pipeline for content creation, asset review, approvals, and scheduled deployment.",
     category: "MARKETING" as const,
     background: {
@@ -297,7 +252,7 @@ export const DEFAULT_BOARD_TEMPLATES = [
   },
   {
     id: "template-product-roadmap",
-    name: "Product Roadmap (Classic)",
+    name: "Product Roadmap",
     description: "Quarterly strategic roadmap tracking feature discovery, validation, active builds, and releases.",
     category: "PRODUCT" as const,
     background: {
@@ -576,6 +531,8 @@ export const AttachmentSchema = z.object({
   name: z.string().min(1).max(255),
   url: z.string().min(1),
   type: AttachmentTypeEnum,
+  size_bytes: z.number().int().nonnegative().nullable().optional(),
+  mime_type: z.string().nullable().optional(),
   created_at: z.string().datetime(),
 });
 export type Attachment = z.infer<typeof AttachmentSchema>;
@@ -1078,7 +1035,15 @@ export const MoveCardRequestSchema = z.object({
 });
 export type MoveCardRequest = z.infer<typeof MoveCardRequestSchema>;
 
+export const MoveCardToBoardRequestSchema = z.object({
+  target_board_id: z.string().uuid(),
+  target_column_id: z.string().uuid(),
+  new_position: FractionalIndexSchema.optional(),
+});
+export type MoveCardToBoardRequest = z.infer<typeof MoveCardToBoardRequestSchema>;
+
 export const CopyCardRequestSchema = z.object({
+  target_board_id: z.string().uuid().optional(),
   target_column_id: z.string().uuid().optional(),
   title: z.string().min(1).max(255).optional(),
   position: FractionalIndexSchema.optional(),
@@ -1547,6 +1512,23 @@ export const BoardAnalyticsSchema = z.object({
   total_estimated_hours: z.number().min(0).default(0),
   total_logged_hours: z.number().min(0).default(0),
   total_pomodoros_completed: z.number().int().min(0).default(0),
+  // Phase 4 Genuine Agile & Flow Metrics
+  velocity_points: z.number().min(0).default(0),
+  throughput_cards: z.number().int().min(0).default(0),
+  wip_count: z.number().int().min(0).default(0),
+  avg_cycle_time_hours: z.number().min(0).default(0),
+  avg_lead_time_hours: z.number().min(0).default(0),
+  estimation_accuracy_pct: z.number().min(0).default(0),
+  burndown_source: z.enum(["measured_events", "projected"]).default("measured_events"),
+  cumulative_flow: z
+    .array(
+      z.object({
+        column_title: z.string(),
+        card_count: z.number().int().min(0),
+        story_points: z.number().min(0),
+      })
+    )
+    .default([]),
 });
 export type BoardAnalytics = z.infer<typeof BoardAnalyticsSchema>;
 
@@ -1571,6 +1553,7 @@ export const AIAnalyticsReportSchema = z.object({
   bottlenecks: z.array(z.string()).default([]),
   actionable_recommendations: z.array(z.string()).default([]),
   generated_at: z.string().datetime(),
+  generation_source: z.enum(["llm", "heuristic_fallback"]).optional().default("heuristic_fallback"),
 });
 export type AIAnalyticsReport = z.infer<typeof AIAnalyticsReportSchema>;
 
@@ -1772,6 +1755,57 @@ export const AIRetroAnalysisResponseSchema = z.object({
 export type AIRetroAnalysisResponse = z.infer<
   typeof AIRetroAnalysisResponseSchema
 >;
+
+export const NotificationTypeEnum = z.enum([
+  "MENTION",
+  "DUE_SOON",
+  "OVERDUE",
+  "CARD_ASSIGNED",
+  "CARD_MOVED",
+  "AUTOMATION",
+]);
+export type NotificationType = z.infer<typeof NotificationTypeEnum>;
+
+export const NotificationSchema = z.object({
+  id: z.string().min(1),
+  user_id: z.string().min(1),
+  board_id: z.string().min(1),
+  card_id: z.string().nullable().default(null),
+  type: NotificationTypeEnum,
+  title: z.string().min(1).max(200),
+  message: z.string().min(1).max(500),
+  is_read: z.boolean().default(false),
+  created_at: z.string().datetime(),
+});
+export type Notification = z.infer<typeof NotificationSchema>;
+
+export const AutomationExecutionStatusEnum = z.enum(["SUCCESS", "FAILED"]);
+export type AutomationExecutionStatus = z.infer<typeof AutomationExecutionStatusEnum>;
+
+export const AutomationExecutionLogSchema = z.object({
+  id: z.string().min(1),
+  rule_id: z.string().min(1),
+  rule_name: z.string().min(1),
+  board_id: z.string().min(1),
+  card_id: z.string().nullable().default(null),
+  trigger_type: AutomationTriggerTypeEnum,
+  status: AutomationExecutionStatusEnum,
+  summary: z.string().min(1),
+  error_message: z.string().nullable().default(null),
+  executed_at: z.string().datetime(),
+});
+export type AutomationExecutionLog = z.infer<typeof AutomationExecutionLogSchema>;
+
+export const BulkCardActionTypeEnum = z.enum(["MOVE", "SET_PRIORITY", "ARCHIVE"]);
+export type BulkCardActionType = z.infer<typeof BulkCardActionTypeEnum>;
+
+export const BulkCardActionRequestSchema = z.object({
+  card_ids: z.array(z.string().uuid()).min(1).max(100),
+  action: BulkCardActionTypeEnum,
+  target_column_id: z.string().uuid().optional(),
+  priority: PriorityEnum.optional(),
+});
+export type BulkCardActionRequest = z.infer<typeof BulkCardActionRequestSchema>;
 
 // ============================================================================
 // 6. STANDARD ERROR ENVELOPE

@@ -95,7 +95,9 @@ export class BoardWebSocketClient {
     try {
       this.handlers.onStatusChange("connecting");
       const base = WS_BASE_URL.replace(/\/$/, "");
-      const url = `${base}/boards/${this.boardId}`;
+      const token = window.localStorage.getItem("kanbanify_auth_token");
+      const query = token ? `?token=${encodeURIComponent(token)}` : "";
+      const url = `${base}/boards/${this.boardId}${query}`;
       const socket = new WebSocket(url);
       this.ws = socket;
 

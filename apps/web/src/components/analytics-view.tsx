@@ -483,7 +483,7 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
               />
             </div>
             <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Across all active Trello checklists
+              Across all active checklists
             </p>
           </div>
         </div>
@@ -624,6 +624,30 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
         </div>
       </div>
 
+      {/* 1B. AGILE FLOW & ESTIMATION METRICS BAR (Phase 4 Genuine Measurements) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {[
+          { label: "Velocity", value: `${analytics.velocity_points ?? analytics.completed_story_points} pts` },
+          { label: "Throughput", value: `${analytics.throughput_cards ?? analytics.completed_cards} cards` },
+          { label: "Active WIP", value: `${analytics.wip_count ?? 0} cards` },
+          { label: "Avg Cycle Time", value: `${analytics.avg_cycle_time_hours ?? 0}h` },
+          { label: "Avg Lead Time", value: `${analytics.avg_lead_time_hours ?? 0}h` },
+          { label: "Est. Accuracy", value: `${analytics.estimation_accuracy_pct ?? 0}%` },
+        ].map((metric) => (
+          <div
+            key={metric.label}
+            className="rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2.5 shadow-2xs dark:border-zinc-800/80 dark:bg-zinc-900"
+          >
+            <div className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+              {metric.label}
+            </div>
+            <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              {metric.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
       {/* 2. INTERACTIVE SVG CHARTS ROW 1: BURNDOWN & COLUMN WIP BOTTLENECKS */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left 7 Cols: Sprint Burndown & Velocity Chart (burndown_series) */}
@@ -635,7 +659,7 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
                 Sprint Burndown &amp; Velocity Chart
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Ideal vs. Actual Remaining Story Points + Daily Completed Cards
+                Ideal Projection vs. Actual Remaining Story Points (Measured Events)
               </p>
             </div>
 
@@ -643,7 +667,7 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
             <div className="flex flex-wrap items-center gap-3 text-[11px]">
               <span className="inline-flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
                 <span className="h-0.5 w-4 border-t-2 border-dashed border-slate-400" />
-                Ideal Remaining
+                Ideal Projection
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium text-indigo-600 dark:text-indigo-400">
                 <span className="h-2 w-2 rounded-full bg-indigo-500" />
@@ -1156,7 +1180,7 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
           {/* Trello Label Color Pill Distribution */}
           <div className="border-t border-zinc-200/70 pt-4 dark:border-zinc-800/70">
             <h4 className="mb-2.5 text-xs font-bold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
-              Trello Color Label Distribution
+              Label Color Distribution
             </h4>
             <div className="flex flex-wrap gap-2">
               {analytics.cards_by_label.map((lbl) => {

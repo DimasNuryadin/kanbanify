@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import { z, ZodError } from "zod";
 import {
@@ -20,6 +21,7 @@ import {
   AISummaryNotificationResponseSchema,
   AuthSessionResponseSchema,
   AuthUserSchema,
+  AutomationExecutionLogSchema,
   AutomationRuleSchema,
   BoardAnalyticsSchema,
   BoardDependencyGraphSchema,
@@ -29,6 +31,7 @@ import {
   BoardSummarySchema,
   BoardTemplateSchema,
   BoardThemeConfigSchema,
+  BulkCardActionRequestSchema,
   CardMovedEventDataSchema,
   CardSchema,
   ColumnMovedEventDataSchema,
@@ -58,7 +61,9 @@ import {
   LoginRequestSchema,
   MemberSchema,
   MoveCardRequestSchema,
+  MoveCardToBoardRequestSchema,
   MoveColumnRequestSchema,
+  NotificationSchema,
   PomodoroCompleteRequestSchema,
   RegisterRequestSchema,
   RetroItemSchema,
@@ -103,7 +108,18 @@ import { CustomFieldsService } from "./services/custom-fields-service.js";
 import { DependencyGraphService } from "./services/dependency-graph-service.js";
 import { TimeTrackingService } from "./services/time-tracking-service.js";
 import { RetroService } from "./services/retro-service.js";
-import { requireRole, resolveActorAndRole } from "./services/rbac-guard.js";
+import { AttachmentService } from "./services/attachment-service.js";
+import {
+  buildBoardIcsCalendar,
+  NotificationService,
+} from "./services/notification-service.js";
+import {
+  authenticateRequest,
+  requireBoardAccess,
+  requireRole,
+  resolveUserBoardRole,
+} from "./services/rbac-guard.js";
+import { assertSafeWebhookUrl, isProductionEnv } from "./security.js";
 import { AppError, buildErrorPayload } from "./errors.js";
 
 const UuidParamSchema = z.string().uuid();
@@ -178,6 +194,8 @@ export async function buildApp(
     options.customFieldsService ?? new CustomFieldsService(repository, hub);
   const dependencyGraphService =
     options.dependencyGraphService ?? new DependencyGraphService(repository, hub);
+  const attachmentService = new AttachmentService();
+  const notificationService = new NotificationService();
 
   await repository.init();
   await hub.init();
@@ -192,6 +210,8 @@ export async function buildApp(
     origin:
       configuredOrigins && configuredOrigins.length > 0
         ? configuredOrigins
+        : isProductionEnv()
+        ? false
         : true,
     credentials: true,
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
@@ -200,12 +220,42 @@ export async function buildApp(
       "Authorization",
       "X-Internal-Token",
       "X-Actor-Id",
-      "X-Kanbanify-Role",
-      "X-Kinetix-Role",
     ],
   });
 
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: "1 minute",
+  });
+
   await app.register(websocket);
+
+  const PUBLIC_API_PATHS = new Set([
+    "/api/v1/auth/demo-users",
+    "/api/v1/auth/register",
+    "/api/v1/auth/login",
+  ]);
+
+  app.addHook("onRequest", async (req, reply) => {
+    const rawPath = (req.url ?? "").split("?")[0] ?? "";
+    if (!rawPath.startsWith("/api/v1/")) return;
+    if (PUBLIC_API_PATHS.has(rawPath)) return;
+    if (req.method === "GET" && rawPath.startsWith("/api/v1/invites/")) return;
+
+    const resolved = await authenticateRequest(req, authService);
+    if (!resolved) {
+      return reply.status(401).send(
+        StandardErrorSchema.parse(
+          buildErrorPayload(
+            "UNAUTHORIZED",
+            "Invalid, expired, or missing authorization token"
+          )
+        )
+      );
+    }
+    req.user = resolved.user;
+    req.role = resolved.role;
+  });
 
   // Allow empty JSON bodies on POST endpoints like /ai-decompose, /copy
   app.addContentTypeParser(
@@ -318,39 +368,39 @@ export async function buildApp(
     return reply.status(200).send(demoUsers);
   });
 
-  app.post("/api/v1/auth/register", async (req, reply) => {
-    const parsed = RegisterRequestSchema.parse(req.body);
-    const session = await authService.register(parsed);
-    return reply.status(201).send(session);
-  });
+  app.post(
+    "/api/v1/auth/register",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const parsed = RegisterRequestSchema.parse(req.body);
+      const session = await authService.register(parsed);
+      return reply.status(201).send(session);
+    }
+  );
 
-  app.post("/api/v1/auth/login", async (req, reply) => {
-    const loginBodySchema = z.object({
-      email: z.string().email(),
-      password: z.string().optional().default(""),
-    });
-    const parsed = loginBodySchema.parse(req.body);
-    const session = await authService.login(parsed);
-    return reply.status(200).send(session);
-  });
+  app.post(
+    "/api/v1/auth/login",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const loginBodySchema = z.object({
+        email: z.string().email(),
+        password: z.string().optional().default(""),
+      });
+      const parsed = loginBodySchema.parse(req.body);
+      const session = await authService.login(parsed);
+      return reply.status(200).send(session);
+    }
+  );
 
   app.get("/api/v1/auth/me", async (req, reply) => {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.slice(7).trim();
-      const user = await authService.resolveUserFromToken(token);
-      if (user) {
-        return reply.status(200).send(AuthUserSchema.parse(user));
-      }
-      return reply.status(401).send(
-        StandardErrorSchema.parse(
-          buildErrorPayload("UNAUTHORIZED", "Invalid or expired authorization token")
-        )
-      );
+    if (req.user) {
+      return reply.status(200).send(AuthUserSchema.parse(req.user));
     }
-    // Default to the primary ADMIN demo user if omitted
-    const defaultAdmin = await authService.getDefaultAdminUser();
-    return reply.status(200).send(AuthUserSchema.parse(defaultAdmin));
+    return reply.status(401).send(
+      StandardErrorSchema.parse(
+        buildErrorPayload("UNAUTHORIZED", "Invalid or expired authorization token")
+      )
+    );
   });
 
   // ==========================================================================
@@ -395,21 +445,25 @@ export async function buildApp(
   // ==========================================================================
   // 3. BOARDS ENDPOINTS
   // ==========================================================================
-  app.get("/api/v1/boards", async (_req, reply) => {
+  app.get("/api/v1/boards", async (req, reply) => {
     const boards = await repository.listBoards();
-    const validated = z.array(BoardSchema).parse(boards);
+    const accessible = req.user
+      ? boards.filter((b) => resolveUserBoardRole(b, req.user!) !== null)
+      : [];
+    const validated = z.array(BoardSchema).parse(accessible);
     return reply.status(200).send(validated);
   });
 
   app.post("/api/v1/boards", async (req, reply) => {
     const body = CreateBoardRequestSchema.parse(req.body);
-    const created = await repository.createBoard(body);
+    const created = await repository.createBoard(body, req.user);
     const validated = BoardSchema.parse(created);
     return reply.status(201).send(validated);
   });
 
   app.get<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR", "VIEWER"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const board = await repository.getBoardById(boardId);
@@ -428,6 +482,7 @@ export async function buildApp(
 
   app.patch<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = UpdateBoardRequestSchema.parse(req.body);
@@ -447,7 +502,7 @@ export async function buildApp(
 
   app.delete<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const result = await repository.deleteBoard(boardId);
@@ -469,7 +524,7 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/members",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = z
@@ -512,7 +567,7 @@ export async function buildApp(
 
   app.patch<{ Params: { boardId: string; memberId: string } }>(
     "/api/v1/boards/:boardId/members/:memberId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const memberId = NonEmptyIdParamSchema.parse(req.params.memberId);
@@ -541,7 +596,7 @@ export async function buildApp(
 
   app.delete<{ Params: { boardId: string; memberId: string } }>(
     "/api/v1/boards/:boardId/members/:memberId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const memberId = NonEmptyIdParamSchema.parse(req.params.memberId);
@@ -570,7 +625,7 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/invites",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateInviteLinkRequestSchema.parse(req.body);
@@ -601,7 +656,7 @@ export async function buildApp(
 
   app.delete<{ Params: { inviteId: string } }>(
     "/api/v1/invites/:inviteId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const inviteId = NonEmptyIdParamSchema.parse(req.params.inviteId);
       const result = await repository.revokeInvite(inviteId);
@@ -938,7 +993,7 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/automations",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateAutomationRuleRequestSchema.parse(req.body);
@@ -958,7 +1013,7 @@ export async function buildApp(
 
   app.patch<{ Params: { ruleId: string } }>(
     "/api/v1/automations/:ruleId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const ruleId = NonEmptyIdParamSchema.parse(req.params.ruleId);
       const body = UpdateAutomationRuleRequestSchema.parse(req.body);
@@ -981,7 +1036,7 @@ export async function buildApp(
 
   app.delete<{ Params: { ruleId: string } }>(
     "/api/v1/automations/:ruleId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const ruleId = NonEmptyIdParamSchema.parse(req.params.ruleId);
       const { id, boardId, deleted } = await repository.deleteAutomationRule(
@@ -1001,7 +1056,7 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/automations/ai-generate",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const board = await repository.getBoardById(boardId);
@@ -1244,7 +1299,7 @@ export async function buildApp(
   // ==========================================================================
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/columns",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateColumnRequestSchema.parse(req.body);
@@ -1264,7 +1319,7 @@ export async function buildApp(
 
   app.patch<{ Params: { columnId: string } }>(
     "/api/v1/columns/:columnId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const columnId = UuidParamSchema.parse(req.params.columnId);
       const body = UpdateColumnRequestSchema.parse(req.body);
@@ -1284,7 +1339,7 @@ export async function buildApp(
 
   app.patch<{ Params: { columnId: string } }>(
     "/api/v1/columns/:columnId/move",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const columnId = UuidParamSchema.parse(req.params.columnId);
       const body = MoveColumnRequestSchema.parse(req.body);
@@ -1310,7 +1365,7 @@ export async function buildApp(
 
   app.post<{ Params: { columnId: string } }>(
     "/api/v1/columns/:columnId/copy",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const columnId = UuidParamSchema.parse(req.params.columnId);
       const body = CopyColumnRequestSchema.parse(req.body ?? {});
@@ -1333,7 +1388,7 @@ export async function buildApp(
   // ==========================================================================
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/cards",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateCardRequestSchema.parse(req.body);
@@ -1406,7 +1461,7 @@ export async function buildApp(
 
   app.patch<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = UpdateCardRequestSchema.parse(req.body);
@@ -1482,7 +1537,7 @@ export async function buildApp(
 
   app.patch<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/move",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = MoveCardRequestSchema.parse(req.body);
@@ -1552,7 +1607,7 @@ export async function buildApp(
 
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/copy",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = CopyCardRequestSchema.parse(req.body ?? {});
@@ -1572,7 +1627,7 @@ export async function buildApp(
 
   app.delete<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const result = await repository.deleteCard(cardId);
@@ -1606,7 +1661,7 @@ export async function buildApp(
   // ==========================================================================
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/comments",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const rawBody =
@@ -1637,6 +1692,18 @@ export async function buildApp(
       const validatedComment = CommentSchema.parse(comment);
       const validatedCard = CardSchema.parse(card);
 
+      if (req.user) {
+        const board = await repository.getBoardById(validatedCard.board_id);
+        if (board) {
+          notificationService.notifyMentions({
+            board,
+            card: validatedCard,
+            author: req.user,
+            commentContent: validatedComment.content,
+          });
+        }
+      }
+
       await hub.broadcast({
         event: "COMMENT_ADDED",
         board_id: validatedCard.board_id,
@@ -1665,7 +1732,7 @@ export async function buildApp(
 
   app.delete<{ Params: { cardId: string; commentId: string } }>(
     "/api/v1/cards/:cardId/comments/:commentId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const commentId = NonEmptyIdParamSchema.parse(req.params.commentId);
@@ -1691,7 +1758,7 @@ export async function buildApp(
   // ==========================================================================
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/ai-decompose",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const existingCard = await repository.getCardById(cardId);
@@ -2024,10 +2091,13 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/webhooks",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateWebhookRequestSchema.parse(req.body);
+      if (isProductionEnv() || !webhookDispatcher.isPlaceholderUrl(body.url)) {
+        await assertSafeWebhookUrl(body.url);
+      }
       const webhook = await repository.createWebhook(boardId, body);
       const validated = WebhookConfigSchema.parse(webhook);
       return reply.status(201).send(validated);
@@ -2036,10 +2106,13 @@ export async function buildApp(
 
   app.patch<{ Params: { webhookId: string } }>(
     "/api/v1/webhooks/:webhookId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const webhookId = NonEmptyIdParamSchema.parse(req.params.webhookId);
       const body = UpdateWebhookRequestSchema.parse(req.body);
+      if (body.url && (isProductionEnv() || !webhookDispatcher.isPlaceholderUrl(body.url))) {
+        await assertSafeWebhookUrl(body.url);
+      }
       const { webhook } = await repository.updateWebhook(webhookId, body);
       const validated = WebhookConfigSchema.parse(webhook);
       return reply.status(200).send(validated);
@@ -2048,7 +2121,7 @@ export async function buildApp(
 
   app.delete<{ Params: { webhookId: string } }>(
     "/api/v1/webhooks/:webhookId",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const webhookId = NonEmptyIdParamSchema.parse(req.params.webhookId);
       await repository.deleteWebhook(webhookId);
@@ -2058,7 +2131,7 @@ export async function buildApp(
 
   app.post<{ Params: { webhookId: string } }>(
     "/api/v1/webhooks/:webhookId/test",
-    { preHandler: requireRole(["ADMIN"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN"], authService, repository) },
     async (req, reply) => {
       const webhookId = NonEmptyIdParamSchema.parse(req.params.webhookId);
       const result = await webhookDispatcher.testWebhook(webhookId);
@@ -2183,7 +2256,7 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/custom-fields",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const rawBody = (req.body ?? {}) as Record<string, unknown>;
@@ -2209,7 +2282,7 @@ export async function buildApp(
 
   app.patch<{ Params: { fieldId: string } }>(
     "/api/v1/custom-fields/:fieldId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const fieldId = NonEmptyIdParamSchema.parse(req.params.fieldId);
       const rawBody = (req.body ?? {}) as Record<string, unknown>;
@@ -2235,7 +2308,7 @@ export async function buildApp(
 
   app.delete<{ Params: { fieldId: string } }>(
     "/api/v1/custom-fields/:fieldId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const fieldId = NonEmptyIdParamSchema.parse(req.params.fieldId);
       const result = await customFieldsService.deleteCustomField(
@@ -2248,7 +2321,7 @@ export async function buildApp(
 
   app.put<{ Params: { cardId: string; fieldId: string } }>(
     "/api/v1/cards/:cardId/custom-fields/:fieldId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const fieldId = NonEmptyIdParamSchema.parse(req.params.fieldId);
@@ -2279,7 +2352,7 @@ export async function buildApp(
 
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/dependencies",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = AddCardDependencyRequestSchema.parse(req.body);
@@ -2297,7 +2370,7 @@ export async function buildApp(
 
   app.delete<{ Params: { cardId: string; blockerCardId: string } }>(
     "/api/v1/cards/:cardId/dependencies/:blockerCardId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const blockerCardId = NonEmptyIdParamSchema.parse(req.params.blockerCardId);
@@ -2315,7 +2388,7 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/dependency-graph/ai-analyze",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const result = await dependencyGraphService.aiAnalyzeDependencies(boardId);
@@ -2327,7 +2400,7 @@ export async function buildApp(
   // --- Theme Studio Endpoint ---
   app.patch<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/theme",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = UpdateBoardThemeRequestSchema.parse(req.body);
@@ -2373,11 +2446,11 @@ export async function buildApp(
   // --- 10.1 Card Time Tracking & Stopwatch Endpoints ---
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/timer/start",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = StartCardTimerRequestSchema.optional().parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const card = await timeTrackingService.startStopwatch(
         cardId,
         actor,
@@ -2390,11 +2463,11 @@ export async function buildApp(
 
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/timer/stop",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = StopCardTimerRequestSchema.optional().parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const card = await timeTrackingService.stopStopwatch(cardId, actor, {
         note: body?.note,
       });
@@ -2404,11 +2477,11 @@ export async function buildApp(
 
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/time-entries",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = LogTimeEntryRequestSchema.parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const card = await timeTrackingService.logTimeEntry(cardId, actor, body);
       return reply.status(200).send(CardSchema.parse(card));
     }
@@ -2416,11 +2489,11 @@ export async function buildApp(
 
   app.delete<{ Params: { cardId: string; entryId: string } }>(
     "/api/v1/cards/:cardId/time-entries/:entryId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const entryId = NonEmptyIdParamSchema.parse(req.params.entryId);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const card = await timeTrackingService.deleteTimeEntry(cardId, entryId, actor);
       return reply.status(200).send(CardSchema.parse(card));
     }
@@ -2429,7 +2502,7 @@ export async function buildApp(
   // --- 10.2 Pomodoro Focus Timer Endpoints ---
   app.post<{ Params: { cardId: string } }>(
     "/api/v1/cards/:cardId/pomodoro/complete",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const rawBody = (req.body as Record<string, unknown>) || {};
@@ -2437,7 +2510,7 @@ export async function buildApp(
         ...rawBody,
         card_id: rawBody.card_id ?? cardId,
       });
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const card = await timeTrackingService.completePomodoro(cardId, actor, body);
       return reply.status(200).send(CardSchema.parse(card));
     }
@@ -2464,11 +2537,11 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/retro",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateRetroItemRequestSchema.parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const item = await retroService.createRetroItem(boardId, actor, body);
       return reply.status(201).send(RetroItemSchema.parse(item));
     }
@@ -2476,11 +2549,11 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/retro/items",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateRetroItemRequestSchema.parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const item = await retroService.createRetroItem(boardId, actor, body);
       return reply.status(201).send(RetroItemSchema.parse(item));
     }
@@ -2488,10 +2561,10 @@ export async function buildApp(
 
   app.post<{ Params: { itemId: string } }>(
     "/api/v1/retro/:itemId/vote",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.voteRetroItem(itemId, actor);
       return reply.status(200).send(VoteRetroItemResponseSchema.parse(result));
     }
@@ -2499,10 +2572,10 @@ export async function buildApp(
 
   app.post<{ Params: { itemId: string } }>(
     "/api/v1/retro/items/:itemId/vote",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.voteRetroItem(itemId, actor);
       return reply.status(200).send(VoteRetroItemResponseSchema.parse(result));
     }
@@ -2510,11 +2583,11 @@ export async function buildApp(
 
   app.patch<{ Params: { itemId: string } }>(
     "/api/v1/retro/:itemId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
       const body = UpdateRetroItemRequestSchema.parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const item = await retroService.updateRetroItem(itemId, actor, body);
       return reply.status(200).send(RetroItemSchema.parse(item));
     }
@@ -2522,11 +2595,11 @@ export async function buildApp(
 
   app.patch<{ Params: { itemId: string } }>(
     "/api/v1/retro/items/:itemId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
       const body = UpdateRetroItemRequestSchema.parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const item = await retroService.updateRetroItem(itemId, actor, body);
       return reply.status(200).send(RetroItemSchema.parse(item));
     }
@@ -2534,10 +2607,10 @@ export async function buildApp(
 
   app.delete<{ Params: { itemId: string } }>(
     "/api/v1/retro/:itemId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.deleteRetroItem(itemId, actor);
       return reply.status(200).send({ id: result.id, deleted: true });
     }
@@ -2545,10 +2618,10 @@ export async function buildApp(
 
   app.delete<{ Params: { itemId: string } }>(
     "/api/v1/retro/items/:itemId",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.deleteRetroItem(itemId, actor);
       return reply.status(200).send({ id: result.id, deleted: true });
     }
@@ -2556,11 +2629,11 @@ export async function buildApp(
 
   app.post<{ Params: { itemId: string } }>(
     "/api/v1/retro/:itemId/convert-to-card",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
       const body = ConvertRetroItemToCardRequestSchema.optional().parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.convertToCard(itemId, actor, body);
       return reply.status(201).send(ConvertRetroItemToCardResponseSchema.parse(result));
     }
@@ -2568,11 +2641,11 @@ export async function buildApp(
 
   app.post<{ Params: { itemId: string } }>(
     "/api/v1/retro/items/:itemId/convert-to-card",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const itemId = NonEmptyIdParamSchema.parse(req.params.itemId);
       const body = ConvertRetroItemToCardRequestSchema.optional().parse(req.body);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.convertToCard(itemId, actor, body);
       return reply.status(201).send(ConvertRetroItemToCardResponseSchema.parse(result));
     }
@@ -2580,12 +2653,262 @@ export async function buildApp(
 
   app.post<{ Params: { boardId: string } }>(
     "/api/v1/boards/:boardId/retro/ai-synthesize",
-    { preHandler: requireRole(["ADMIN", "EDITOR"], authService) },
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
-      const actor = req.user ?? (await resolveActorAndRole(req, authService)).user;
+      const actor = req.user!;
       const result = await retroService.aiSynthesizeRetro(boardId, actor);
       return reply.status(200).send(AIRetroAnalysisResponseSchema.parse(result));
+    }
+  );
+
+  // ==========================================================================
+  // PHASE 3: ATTACHMENTS, NOTIFICATIONS, SUBSCRIPTIONS, CROSS-BOARD & ICAL
+  // ==========================================================================
+  app.post<{ Params: { cardId: string } }>(
+    "/api/v1/cards/:cardId/attachments",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
+    async (req, reply) => {
+      const cardId = UuidParamSchema.parse(req.params.cardId);
+      const body = z
+        .object({
+          name: z.string().min(1).max(255),
+          mime_type: z.string().min(1).max(120),
+          content_base64: z.string().min(1),
+        })
+        .parse(req.body);
+      const card = await repository.getCardById(cardId);
+      if (!card) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Card '${cardId}' not found`);
+      }
+      const attachment = await attachmentService.saveBase64Attachment({
+        name: body.name,
+        mimeType: body.mime_type,
+        contentBase64: body.content_base64,
+      });
+      const updated = await repository.updateCard(cardId, {
+        attachments: [...(card.attachments ?? []), attachment],
+      });
+      const validated = CardSchema.parse(updated);
+      await hub.broadcast({
+        event: "CARD_UPDATED",
+        board_id: validated.board_id,
+        data: validated,
+        actor_id: req.user!.id,
+      });
+      return reply.status(201).send(attachment);
+    }
+  );
+
+  app.get<{ Params: { attachmentId: string } }>(
+    "/api/v1/attachments/:attachmentId",
+    async (req, reply) => {
+      const attachmentId = UuidParamSchema.parse(req.params.attachmentId);
+      const file = await attachmentService.readAttachment(attachmentId);
+      if (!file) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", "Attachment not found");
+      }
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header(
+        "Content-Disposition",
+        `inline; filename="${file.originalName.replace(/"/g, "")}"`
+      );
+      reply.type(file.mimeType);
+      return reply.status(200).send(file.buffer);
+    }
+  );
+
+  app.delete<{ Params: { cardId: string; attachmentId: string } }>(
+    "/api/v1/cards/:cardId/attachments/:attachmentId",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
+    async (req, reply) => {
+      const cardId = UuidParamSchema.parse(req.params.cardId);
+      const attachmentId = NonEmptyIdParamSchema.parse(req.params.attachmentId);
+      const card = await repository.getCardById(cardId);
+      if (!card) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Card '${cardId}' not found`);
+      }
+      await attachmentService.deleteAttachment(attachmentId);
+      const updated = await repository.updateCard(cardId, {
+        attachments: (card.attachments ?? []).filter((a) => a.id !== attachmentId),
+      });
+      const validated = CardSchema.parse(updated);
+      await hub.broadcast({
+        event: "CARD_UPDATED",
+        board_id: validated.board_id,
+        data: validated,
+        actor_id: req.user!.id,
+      });
+      return reply.status(200).send(validated);
+    }
+  );
+
+  app.get("/api/v1/notifications", async (req, reply) => {
+    const items = notificationService.listForUser(req.user!.id);
+    return reply.status(200).send(z.array(NotificationSchema).parse(items));
+  });
+
+  app.post<{ Params: { notificationId: string } }>(
+    "/api/v1/notifications/:notificationId/read",
+    async (req, reply) => {
+      const ok = notificationService.markRead(req.user!.id, req.params.notificationId);
+      return reply.status(200).send({ read: ok });
+    }
+  );
+
+  app.post("/api/v1/notifications/read-all", async (req, reply) => {
+    const count = notificationService.markAllRead(req.user!.id);
+    return reply.status(200).send({ marked_read: count });
+  });
+
+  app.post<{ Params: { cardId: string } }>(
+    "/api/v1/cards/:cardId/subscribe",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR", "VIEWER"], authService, repository) },
+    async (req, reply) => {
+      const cardId = UuidParamSchema.parse(req.params.cardId);
+      const card = await repository.getCardById(cardId);
+      if (!card) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Card '${cardId}' not found`);
+      }
+      const sub = notificationService.toggleCardSubscription(cardId, req.user!.id);
+      const updated = await repository.updateCard(cardId, {
+        is_watching: sub.subscribersCount > 0,
+      });
+      return reply.status(200).send({
+        subscribed: sub.subscribed,
+        subscribers_count: sub.subscribersCount,
+        card: CardSchema.parse(updated),
+      });
+    }
+  );
+
+  app.post<{ Params: { boardId: string } }>(
+    "/api/v1/boards/:boardId/reminders/check",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR", "VIEWER"], authService, repository) },
+    async (req, reply) => {
+      const boardId = UuidParamSchema.parse(req.params.boardId);
+      const board = await repository.getBoardById(boardId);
+      if (!board) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Board '${boardId}' not found`);
+      }
+      const reminders = notificationService.sweepDueDateReminders(board);
+      return reply.status(200).send({ created_count: reminders.length, reminders });
+    }
+  );
+
+  app.post<{ Params: { cardId: string } }>(
+    "/api/v1/cards/:cardId/move-to-board",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
+    async (req, reply) => {
+      const cardId = UuidParamSchema.parse(req.params.cardId);
+      const body = MoveCardToBoardRequestSchema.parse(req.body);
+      const sourceCard = await repository.getCardById(cardId);
+      if (!sourceCard) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Card '${cardId}' not found`);
+      }
+      const targetBoard = await repository.getBoardById(body.target_board_id);
+      if (!targetBoard) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Target board '${body.target_board_id}' not found`);
+      }
+      const targetRole = resolveUserBoardRole(targetBoard, req.user!);
+      if (targetRole !== "ADMIN" && targetRole !== "EDITOR") {
+        throw new AppError(403, "FORBIDDEN", "Editor or Admin role required on target board");
+      }
+      const created = await repository.createCard(
+        body.target_board_id,
+        CreateCardRequestSchema.parse({
+          column_id: body.target_column_id,
+          title: sourceCard.title,
+          description: sourceCard.description,
+          position: body.new_position ?? "a0",
+          priority: sourceCard.priority,
+          story_points: sourceCard.story_points ?? null,
+          tags: sourceCard.tags,
+          due_date: sourceCard.due_date,
+          start_date: sourceCard.start_date,
+          cover: sourceCard.cover,
+          checklists: sourceCard.checklists,
+          attachments: sourceCard.attachments,
+        })
+      );
+      await repository.deleteCard(cardId);
+      const validated = CardSchema.parse(created);
+      await hub.broadcast({
+        event: "CARD_CREATED",
+        board_id: body.target_board_id,
+        data: validated,
+        actor_id: req.user!.id,
+      });
+      return reply.status(200).send(validated);
+    }
+  );
+
+  app.post<{ Params: { boardId: string } }>(
+    "/api/v1/boards/:boardId/cards/bulk",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
+    async (req, reply) => {
+      const boardId = UuidParamSchema.parse(req.params.boardId);
+      const body = BulkCardActionRequestSchema.parse(req.body);
+      const updatedCards = [];
+      for (const cid of body.card_ids) {
+        const card = await repository.getCardById(cid);
+        if (!card || card.board_id !== boardId) continue;
+        if (body.action === "MOVE" && body.target_column_id) {
+          updatedCards.push(
+            await repository.moveCard(cid, {
+              target_column_id: body.target_column_id,
+              new_position: card.position,
+            })
+          );
+        } else if (body.action === "SET_PRIORITY" && body.priority) {
+          updatedCards.push(await repository.updateCard(cid, { priority: body.priority }));
+        } else if (body.action === "ARCHIVE") {
+          updatedCards.push(await repository.updateCard(cid, { is_archived: true }));
+        }
+      }
+      return reply.status(200).send({
+        updated_count: updatedCards.length,
+        cards: z.array(CardSchema).parse(updatedCards),
+      });
+    }
+  );
+
+  app.get<{ Params: { boardId: string } }>(
+    "/api/v1/boards/:boardId/automations/history",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR", "VIEWER"], authService, repository) },
+    async (req, reply) => {
+      const boardId = UuidParamSchema.parse(req.params.boardId);
+      const logs = automationEngine.getExecutionHistory(boardId);
+      return reply.status(200).send(z.array(AutomationExecutionLogSchema).parse(logs));
+    }
+  );
+
+  app.post<{ Params: { boardId: string } }>(
+    "/api/v1/boards/:boardId/automations/run-scheduled",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
+    async (req, reply) => {
+      const boardId = UuidParamSchema.parse(req.params.boardId);
+      const result = await automationEngine.runScheduledAndDueAutomations(boardId);
+      return reply.status(200).send({
+        executed_count: result.executedCount,
+        updated_cards_count: result.updatedCards.length,
+      });
+    }
+  );
+
+  app.get<{ Params: { boardId: string } }>(
+    "/api/v1/boards/:boardId/calendar.ics",
+    { preHandler: requireBoardAccess(["ADMIN", "EDITOR", "VIEWER"], authService, repository) },
+    async (req, reply) => {
+      const boardId = UuidParamSchema.parse(req.params.boardId);
+      const board = await repository.getBoardById(boardId);
+      if (!board) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `Board '${boardId}' not found`);
+      }
+      const ics = buildBoardIcsCalendar(board);
+      reply.header("Content-Type", "text/calendar; charset=utf-8");
+      reply.header("Content-Disposition", `attachment; filename="kanbanify-${boardId.slice(0, 8)}.ics"`);
+      return reply.status(200).send(ics);
     }
   );
 
@@ -2595,33 +2918,45 @@ export async function buildApp(
   app.get<{
     Params: { boardId: string };
     Querystring: {
-      userId?: string;
-      userName?: string;
-      user_id?: string;
-      user_name?: string;
-      avatar_url?: string;
-      initials?: string;
-      color?: string;
+      token?: string;
     };
   }>(
     "/ws/boards/:boardId",
     { websocket: true },
-    (socket, req) => {
+    async (socket, req) => {
       const parsed = UuidParamSchema.safeParse(req.params.boardId);
       if (!parsed.success) {
         socket.close(1008, "Invalid boardId UUID");
         return;
       }
       const boardId = parsed.data;
-      const q = req.query ?? {};
-      const initialUser: Partial<UserPresence> = {
-        user_id: q.user_id ?? q.userId,
-        user_name: q.user_name ?? q.userName,
-        avatar_url: q.avatar_url,
-        initials: q.initials,
-        color: q.color,
-      };
-      presenceService.registerSocket(boardId, socket, initialUser);
+      const authHeader = req.headers.authorization;
+      const rawToken =
+        req.query?.token ??
+        (authHeader && authHeader.startsWith("Bearer ")
+          ? authHeader.slice(7).trim()
+          : "");
+      if (!rawToken) {
+        socket.close(1008, "Authentication required");
+        return;
+      }
+      const user = await authService.resolveUserFromToken(rawToken);
+      if (!user) {
+        socket.close(1008, "Invalid or expired token");
+        return;
+      }
+      const board = await repository.getBoardById(boardId);
+      if (!board || resolveUserBoardRole(board, user) === null) {
+        socket.close(1008, "Forbidden");
+        return;
+      }
+      presenceService.registerSocket(boardId, socket, {
+        user_id: user.id,
+        user_name: user.name,
+        avatar_url: user.avatar_url,
+        initials: user.initials,
+        color: user.color,
+      });
     }
   );
 

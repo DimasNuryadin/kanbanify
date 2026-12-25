@@ -12,6 +12,10 @@ import {
   AuthSessionResponseSchema,
   AuthUser,
   AuthUserSchema,
+  Attachment,
+  AttachmentSchema,
+  AutomationExecutionLog,
+  AutomationExecutionLogSchema,
   AutomationRule,
   AutomationRuleSchema,
   Board,
@@ -53,7 +57,10 @@ import {
   Member,
   MemberSchema,
   MoveCardRequest,
+  MoveCardToBoardRequest,
   MoveColumnRequest,
+  Notification,
+  NotificationSchema,
   RegisterRequest,
   StandardErrorSchema,
   TestWebhookResponse,
@@ -128,10 +135,6 @@ async function fetchJson<T>(
       const token = window.localStorage.getItem("kanbanify_auth_token");
       if (token) {
         authHeaders["Authorization"] = `Bearer ${token}`;
-      }
-      const role = window.localStorage.getItem("kanbanify_active_role");
-      if (role) {
-        authHeaders["X-Kanbanify-Role"] = role;
       }
     } catch {
       // storage unavailable
@@ -1969,5 +1972,101 @@ export const apiClient = {
       );
       return mockApi.synthesizeRetroAI(boardId);
     }
+  },
+
+  // =========================================================================
+  // PHASE 3: ATTACHMENTS, NOTIFICATIONS, SUBSCRIPTIONS, CROSS-BOARD & HISTORY
+  // =========================================================================
+  async uploadCardAttachment(
+    cardId: string,
+    payload: { name: string; mime_type: string; content_base64: string }
+  ): Promise<Attachment> {
+    return fetchJson(
+      `/api/v1/cards/${cardId}/attachments`,
+      { method: "POST", body: JSON.stringify(payload) },
+      (raw) => AttachmentSchema.parse(raw)
+    );
+  },
+
+  async deleteCardAttachment(cardId: string, attachmentId: string): Promise<Card> {
+    return fetchJson(
+      `/api/v1/cards/${cardId}/attachments/${attachmentId}`,
+      { method: "DELETE" },
+      (raw) => CardSchema.parse(raw)
+    );
+  },
+
+  async listNotifications(): Promise<Notification[]> {
+    return fetchJson("/api/v1/notifications", { method: "GET" }, (raw) =>
+      z.array(NotificationSchema).parse(raw)
+    );
+  },
+
+  async markNotificationRead(notificationId: string): Promise<{ read: boolean }> {
+    return fetchJson(
+      `/api/v1/notifications/${notificationId}/read`,
+      { method: "POST", body: JSON.stringify({}) },
+      (raw) => z.object({ read: z.boolean() }).parse(raw)
+    );
+  },
+
+  async markAllNotificationsRead(): Promise<{ marked_read: number }> {
+    return fetchJson(
+      "/api/v1/notifications/read-all",
+      { method: "POST", body: JSON.stringify({}) },
+      (raw) => z.object({ marked_read: z.number() }).parse(raw)
+    );
+  },
+
+  async toggleCardSubscription(
+    cardId: string
+  ): Promise<{ subscribed: boolean; subscribers_count: number; card: Card }> {
+    return fetchJson(
+      `/api/v1/cards/${cardId}/subscribe`,
+      { method: "POST", body: JSON.stringify({}) },
+      (raw) =>
+        z
+          .object({
+            subscribed: z.boolean(),
+            subscribers_count: z.number(),
+            card: CardSchema,
+          })
+          .parse(raw)
+    );
+  },
+
+  async moveCardToBoard(
+    cardId: string,
+    payload: MoveCardToBoardRequest
+  ): Promise<Card> {
+    return fetchJson(
+      `/api/v1/cards/${cardId}/move-to-board`,
+      { method: "POST", body: JSON.stringify(payload) },
+      (raw) => CardSchema.parse(raw)
+    );
+  },
+
+  async getAutomationHistory(boardId: string): Promise<AutomationExecutionLog[]> {
+    return fetchJson(
+      `/api/v1/boards/${boardId}/automations/history`,
+      { method: "GET" },
+      (raw) => z.array(AutomationExecutionLogSchema).parse(raw)
+    );
+  },
+
+  async runScheduledAutomations(
+    boardId: string
+  ): Promise<{ executed_count: number; updated_cards_count: number }> {
+    return fetchJson(
+      `/api/v1/boards/${boardId}/automations/run-scheduled`,
+      { method: "POST", body: JSON.stringify({}) },
+      (raw) =>
+        z
+          .object({
+            executed_count: z.number(),
+            updated_cards_count: z.number(),
+          })
+          .parse(raw)
+    );
   },
 };

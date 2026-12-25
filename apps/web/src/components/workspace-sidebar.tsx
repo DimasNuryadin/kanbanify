@@ -85,7 +85,7 @@ export function WorkspaceSidebar({
   return (
     <aside
       aria-label="Workspace Navigation Sidebar"
-      className={`relative z-20 flex shrink-0 flex-col border-r border-zinc-200/80 bg-zinc-50/95 transition-all duration-300 ease-in-out dark:border-zinc-800/80 dark:bg-zinc-950/95 ${
+      className={`fixed inset-y-0 left-0 z-40 md:relative md:z-20 flex shrink-0 flex-col border-r border-zinc-200/80 bg-zinc-50/95 shadow-lg md:shadow-none transition-all duration-300 ease-in-out dark:border-zinc-800/80 dark:bg-zinc-950/95 ${
         isSidebarOpen
           ? "w-72 opacity-100"
           : "w-0 overflow-hidden border-r-0 p-0 opacity-0 pointer-events-none"

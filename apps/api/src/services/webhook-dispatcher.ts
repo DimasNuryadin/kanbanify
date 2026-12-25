@@ -8,6 +8,7 @@ import {
   type WebhookPlatform,
 } from "@kinetix/contracts";
 import type { StorageRepository } from "../db/repository.js";
+import { assertSafeWebhookUrl, getRequiredSecret } from "../security.js";
 
 export interface DispatchEventOptions {
   event: WebhookEventType;
@@ -33,16 +34,19 @@ export class WebhookDispatcher {
   private readonly internalToken: string;
 
   constructor(private readonly repository: StorageRepository) {
-    this.signingSecret =
-      process.env.WEBHOOK_SIGNING_SECRET ?? "kanbanify-webhook-signing-secret";
+    this.signingSecret = getRequiredSecret(
+      "WEBHOOK_SIGNING_SECRET",
+      "kanbanify-webhook-signing-secret"
+    );
     this.aiEngineUrl = (
       process.env.INTERNAL_AI_ENGINE_URL ??
       process.env.AI_ENGINE_URL ??
       "http://localhost:8001"
     ).replace(/\/+$/, "");
-    this.internalToken =
-      process.env.INTERNAL_SERVICE_TOKEN ??
-      "orca_internal_sync_token_2026";
+    this.internalToken = getRequiredSecret(
+      "INTERNAL_SERVICE_TOKEN",
+      "orca_internal_sync_token_2026"
+    );
   }
 
   public isPlaceholderUrl(url: string): boolean {
@@ -237,6 +241,9 @@ export class WebhookDispatcher {
         preview_payload: payload,
       };
     }
+
+    // Validate outbound webhook URL against SSRF vectors before dispatching
+    await assertSafeWebhookUrl(webhook.url);
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",

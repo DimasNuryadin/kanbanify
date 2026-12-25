@@ -84,6 +84,9 @@ class AutomationTriggerTypeEnum(str, Enum):
     WHEN_CHECKLIST_COMPLETED = "WHEN_CHECKLIST_COMPLETED"
     WHEN_PRIORITY_CHANGED = "WHEN_PRIORITY_CHANGED"
     WHEN_LABEL_ADDED = "WHEN_LABEL_ADDED"
+    SCHEDULED_DAILY = "SCHEDULED_DAILY"
+    DUE_DATE_APPROACHING = "DUE_DATE_APPROACHING"
+    DUE_DATE_OVERDUE = "DUE_DATE_OVERDUE"
 
 
 class AutomationActionTypeEnum(str, Enum):
@@ -402,6 +405,8 @@ class AttachmentSchema(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     url: str = Field(..., min_length=1)
     type: AttachmentTypeEnum
+    size_bytes: int | None = Field(default=None, ge=0)
+    mime_type: str | None = None
     created_at: datetime
 
 
@@ -1290,6 +1295,15 @@ class BoardAnalyticsSchema(BaseModel):
     total_estimated_hours: float = Field(default=0.0, ge=0)
     total_logged_hours: float = Field(default=0.0, ge=0)
     total_pomodoros_completed: int = Field(default=0, ge=0)
+    # Phase 4 Genuine Agile & Flow Metrics
+    velocity_points: float = Field(default=0.0, ge=0)
+    throughput_cards: int = Field(default=0, ge=0)
+    wip_count: int = Field(default=0, ge=0)
+    avg_cycle_time_hours: float = Field(default=0.0, ge=0)
+    avg_lead_time_hours: float = Field(default=0.0, ge=0)
+    estimation_accuracy_pct: float = Field(default=0.0, ge=0)
+    burndown_source: str = "measured_events"
+    cumulative_flow: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class AIAnalyticsRequestSchema(BaseModel):
@@ -1308,6 +1322,7 @@ class AIAnalyticsReportSchema(BaseModel):
     bottlenecks: list[str] = Field(default_factory=list)
     actionable_recommendations: list[str] = Field(default_factory=list)
     generated_at: datetime | str
+    generation_source: str = "heuristic_fallback"
 
 
 class TrelloImportRequestSchema(BaseModel):
@@ -1614,6 +1629,49 @@ AIRetroSuggestedItem = AIRetroSuggestedItemSchema
 AIRetroActionItem = AIRetroActionItemSchema
 AIRetroAnalysisRequest = AIRetroAnalysisRequestSchema
 AIRetroAnalysisResponse = AIRetroAnalysisResponseSchema
+
+
+class NotificationTypeEnum(str, Enum):
+    MENTION = "MENTION"
+    DUE_SOON = "DUE_SOON"
+    OVERDUE = "OVERDUE"
+    CARD_ASSIGNED = "CARD_ASSIGNED"
+    CARD_MOVED = "CARD_MOVED"
+    AUTOMATION = "AUTOMATION"
+
+
+class NotificationSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(..., min_length=1)
+    user_id: str = Field(..., min_length=1)
+    board_id: str = Field(..., min_length=1)
+    card_id: str | None = None
+    type: NotificationTypeEnum
+    title: str = Field(..., min_length=1, max_length=200)
+    message: str = Field(..., min_length=1, max_length=500)
+    is_read: bool = False
+    created_at: datetime
+
+
+class AutomationExecutionStatusEnum(str, Enum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+
+
+class AutomationExecutionLogSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(..., min_length=1)
+    rule_id: str = Field(..., min_length=1)
+    rule_name: str = Field(..., min_length=1)
+    board_id: str = Field(..., min_length=1)
+    card_id: str | None = None
+    trigger_type: AutomationTriggerTypeEnum
+    status: AutomationExecutionStatusEnum
+    summary: str = Field(..., min_length=1)
+    error_message: str | None = None
+    executed_at: datetime
 
 
 # ============================================================================

@@ -542,7 +542,7 @@ function BoardsDashboard() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="🔍 Search boards by title or tag..."
+                placeholder="Search boards by title or tag..."
                 className="w-full rounded-xl border border-zinc-300 bg-zinc-50/80 py-1.5 pl-9 pr-8 text-xs font-medium text-zinc-900 placeholder-zinc-400 transition-all focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:bg-zinc-900"
               />
               {searchQuery && (
@@ -573,7 +573,7 @@ function BoardsDashboard() {
                     {filter === "ALL"
                       ? "All"
                       : filter === "STARRED"
-                      ? "⭐ Starred"
+                      ? "Starred"
                       : filter === "WORKSPACE"
                       ? "Workspace"
                       : "Private"}
@@ -772,7 +772,7 @@ function BoardsDashboard() {
               <div className="flex items-center gap-2 mb-4">
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                 <h2 className="text-base font-extrabold text-zinc-900 dark:text-white">
-                  ⭐ Starred Boards ({starredBoards.length})
+                  Starred Boards ({starredBoards.length})
                 </h2>
               </div>
 

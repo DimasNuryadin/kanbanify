@@ -59,6 +59,7 @@ import {
 import { DEFAULT_CARD_TIME_TRACKING } from "@kinetix/contracts";
 import * as schema from "./schema.js";
 import { AppError } from "../errors.js";
+import { isProductionEnv } from "../security.js";
 
 const { Pool } = pg;
 
@@ -1810,6 +1811,18 @@ export class StorageRepository {
     return !this.useMemoryFallback && this.db !== null;
   }
 
+  private handleDbFailure(operation: string, err: unknown): never {
+    if (err instanceof AppError) throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[StorageRepository] PostgreSQL error in ${operation}: ${message}`);
+    throw new AppError(
+      503,
+      "INTERNAL_ERROR",
+      "Database service temporarily unavailable; please retry.",
+      { operation }
+    );
+  }
+
   public async init(databaseUrl?: string): Promise<void> {
     const url =
       databaseUrl ??
@@ -1817,6 +1830,11 @@ export class StorageRepository {
       "postgresql://kinetix:kinetix_secret@localhost:5432/kinetix_db";
 
     if (process.env.FORCE_IN_MEMORY_DB === "true") {
+      if (isProductionEnv()) {
+        throw new Error(
+          "[StorageRepository] FORCE_IN_MEMORY_DB=true is forbidden in production."
+        );
+      }
       console.warn(
         "[StorageRepository] FORCE_IN_MEMORY_DB=true; using pre-seeded In-Memory store."
       );
@@ -1831,10 +1849,9 @@ export class StorageRepository {
     });
 
     candidatePool.on("error", (err) => {
-      console.warn(
-        `[StorageRepository] PostgreSQL pool background error: ${err.message}. Fallback remains active.`
+      console.error(
+        `[StorageRepository] PostgreSQL pool background error: ${err.message}`
       );
-      this.useMemoryFallback = true;
     });
 
     try {
@@ -1853,13 +1870,18 @@ export class StorageRepository {
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      console.warn(
-        `[StorageRepository] PostgreSQL unreachable (${message}). Gracefully falling back to pre-seeded In-Memory store.`
-      );
-      this.useMemoryFallback = true;
       await candidatePool.end().catch(() => undefined);
       this.pool = null;
       this.db = null;
+      if (isProductionEnv()) {
+        throw new Error(
+          `[StorageRepository] PostgreSQL connection failed in production: ${message}`
+        );
+      }
+      console.warn(
+        `[StorageRepository] PostgreSQL unreachable (${message}). Using pre-seeded In-Memory store for local dev/test.`
+      );
+      this.useMemoryFallback = true;
     }
   }
 
@@ -2309,7 +2331,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL update failed in appendBoardActivity, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2341,7 +2363,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in listWorkspaces, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2417,7 +2439,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in createWorkspace, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2468,7 +2490,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL query failed in listBoards, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2489,7 +2511,10 @@ export class StorageRepository {
     return result;
   }
 
-  public async createBoard(input: CreateBoardRequest): Promise<Board> {
+  public async createBoard(
+    input: CreateBoardRequest,
+    creator?: AuthUser
+  ): Promise<Board> {
     const boardId = randomUUID();
     const workspaceId = input.workspace_id ?? DEFAULT_WORKSPACE_ID;
     const createdAt = new Date().toISOString();
@@ -2505,6 +2530,24 @@ export class StorageRepository {
 
     const labels = buildDefaultBoardLabels(boardId);
     const members = buildDefaultBoardMembers();
+    if (
+      creator &&
+      !members.some(
+        (m) =>
+          m.id === creator.id ||
+          m.email.toLowerCase() === creator.email.toLowerCase()
+      )
+    ) {
+      members.unshift({
+        id: creator.id,
+        name: creator.name,
+        email: creator.email,
+        avatar_url: creator.avatar_url,
+        initials: creator.initials,
+        color: creator.color,
+        role: "ADMIN",
+      });
+    }
     const activities: Activity[] = [];
 
     const columnTitles = template
@@ -2701,7 +2744,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL insert failed in createBoard, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2829,7 +2872,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL insert failed in saveBoardDirect, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2875,7 +2918,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL query failed in getBoardById, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -2964,7 +3007,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL update failed in updateBoard, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3017,7 +3060,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in deleteBoard, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3086,7 +3129,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in createAutomationRule, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3148,7 +3191,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in updateAutomationRule, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3198,7 +3241,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in deleteAutomationRule, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3248,7 +3291,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in updateRuleExecution, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3293,7 +3336,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in saveCardDirect, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3319,7 +3362,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL query failed in getColumnById, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3368,7 +3411,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL insert failed in createColumn, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3421,7 +3464,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL update failed in updateColumn, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3561,7 +3604,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL insert failed in copyColumn, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3682,7 +3725,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL insert failed in createCard, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3711,7 +3754,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL query failed in getCardById, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3847,7 +3890,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL update failed in updateCard, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -3939,7 +3982,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL O(1) moveCard failed, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4063,7 +4106,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL deleteCard failed, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4145,7 +4188,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL addComment failed, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4210,7 +4253,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL deleteComment failed, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4294,7 +4337,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in createWebhook, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4356,7 +4399,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in updateWebhook, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4407,7 +4450,7 @@ export class StorageRepository {
           "[StorageRepository] PostgreSQL failed in deleteWebhook, falling back to memory:",
           err
         );
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4440,7 +4483,7 @@ export class StorageRepository {
           };
         }
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
     const memUser = this.memory.users.get(id);
@@ -4470,7 +4513,7 @@ export class StorageRepository {
           };
         }
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
     for (const u of this.memory.users.values()) {
@@ -4497,7 +4540,7 @@ export class StorageRepository {
           created_at: user.created_at,
         });
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
     return user;
@@ -4545,7 +4588,7 @@ export class StorageRepository {
           .set({ members: currentMembers })
           .where(eq(schema.boards.id, boardId));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4595,7 +4638,7 @@ export class StorageRepository {
           .set({ members: currentMembers })
           .where(eq(schema.boards.id, boardId));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4642,7 +4685,7 @@ export class StorageRepository {
           .set({ members: filteredMembers })
           .where(eq(schema.boards.id, boardId));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4693,7 +4736,7 @@ export class StorageRepository {
           .set({ invite_links: nextInvites })
           .where(eq(schema.boards.id, boardId));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4754,7 +4797,7 @@ export class StorageRepository {
           .set({ invite_links: memBoard?.invite_links ?? [] })
           .where(eq(schema.boards.id, board.id));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4871,7 +4914,7 @@ export class StorageRepository {
           })
           .where(eq(schema.boards.id, board.id));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4936,7 +4979,7 @@ export class StorageRepository {
           .set({ custom_fields: nextCustomFields })
           .where(eq(schema.boards.id, boardId));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -4994,7 +5037,7 @@ export class StorageRepository {
           .set({ custom_fields: nextCustomFields })
           .where(eq(schema.boards.id, foundBoard.id));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -5062,7 +5105,7 @@ export class StorageRepository {
             .where(eq(schema.cards.id, card.id));
         }
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -5201,7 +5244,7 @@ export class StorageRepository {
           .set({ retro_items: nextRetroItems })
           .where(eq(schema.boards.id, boardId));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -5258,7 +5301,7 @@ export class StorageRepository {
           .set({ retro_items: nextRetroItems })
           .where(eq(schema.boards.id, board.id));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 
@@ -5294,7 +5337,7 @@ export class StorageRepository {
           .set({ retro_items: nextRetroItems })
           .where(eq(schema.boards.id, board.id));
       } catch (err) {
-        this.useMemoryFallback = true;
+        this.handleDbFailure("query", err);
       }
     }
 

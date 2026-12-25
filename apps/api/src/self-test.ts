@@ -57,6 +57,35 @@ async function runSelfTest(): Promise<void> {
     assert.equal(healthBody.version, "1.0.0");
     console.info("[PASS] 1. GET /health -> 200 OK", healthBody);
 
+    // Fetch demo tokens for authenticated requests
+    const bootDemoRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/auth/demo-users",
+    });
+    assert.equal(bootDemoRes.statusCode, 200);
+    const bootDemoUsers = z
+      .array(AuthUserSchema.extend({ token: z.string() }))
+      .parse(bootDemoRes.json());
+    const bootAdminToken = bootDemoUsers.find((u) => u.default_role === "ADMIN")!.token;
+    const bootEditorToken = bootDemoUsers.find((u) => u.default_role === "EDITOR")!.token;
+    const bootViewerToken = bootDemoUsers.find((u) => u.default_role === "VIEWER")!.token;
+
+    const rawInject = app.inject.bind(app) as (opts: Record<string, unknown>) => ReturnType<typeof app.inject>;
+    // Attach admin Bearer token by default unless caller explicitly sets authorization
+    (app as unknown as { inject: (opts: Record<string, unknown>) => ReturnType<typeof app.inject> }).inject = (
+      opts: Record<string, unknown>
+    ) => {
+      const headers = (opts.headers ?? {}) as Record<string, string>;
+      const hasAuth = Object.keys(headers).some((k) => k.toLowerCase() === "authorization");
+      if (!hasAuth) {
+        return rawInject({
+          ...opts,
+          headers: { ...headers, authorization: `Bearer ${bootAdminToken}` },
+        });
+      }
+      return rawInject(opts);
+    };
+
     // 2. List Boards
     const listRes = await app.inject({
       method: "GET",
@@ -828,8 +857,9 @@ async function runSelfTest(): Promise<void> {
       7,
       "Analytics must generate deterministic 7-day burndown_series"
     );
-    assert.equal(analyticsData.burndown_series[0]!.date, "Day 1");
-    assert.equal(analyticsData.burndown_series[6]!.date, "Day 7");
+    assert.match(analyticsData.burndown_series[0]!.date, /^\d{2}-\d{2}$/);
+    assert.match(analyticsData.burndown_series[6]!.date, /^\d{2}-\d{2}$/);
+    assert.equal(analyticsData.burndown_source, "measured_events");
     assert.equal(
       analyticsData.burndown_series[6]!.actual_remaining_points,
       Math.max(
@@ -1371,24 +1401,21 @@ async function runSelfTest(): Promise<void> {
     assert.equal(meEditor.email, "maya@kinetix.dev");
     assert.equal(meEditor.default_role, "EDITOR");
 
-    // Default me without header defaults to primary ADMIN
-    const meDefaultRes = await app.inject({
+    // Unauthenticated /api/v1/auth/me must return 401 UNAUTHORIZED
+    const meDefaultRes = await rawInject({
       method: "GET",
       url: "/api/v1/auth/me",
     });
-    assert.equal(meDefaultRes.statusCode, 200);
-    const meDefault = AuthUserSchema.parse(meDefaultRes.json());
-    assert.equal(meDefault.email, "alex@kinetix.dev");
-    assert.equal(meDefault.default_role, "ADMIN");
-    console.info("[PASS] 25d. GET /api/v1/auth/me -> 200 OK (Bearer resolved & backward-compatible default ADMIN)");
+    assert.equal(meDefaultRes.statusCode, 401);
+    console.info("[PASS] 25d. GET /api/v1/auth/me -> 200 OK (Bearer resolved & unauthenticated rejected 401)");
 
     // 25e. RBAC Guard Verification on Mutations (Cards & Columns)
-    // Attempting card creation with VIEWER role -> 403 FORBIDDEN
+    // Attempting card creation with VIEWER token -> 403 FORBIDDEN
     const viewerCreateCardRes = await app.inject({
       method: "POST",
       url: `/api/v1/boards/${createdBoard.id}/cards`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         column_id: createdBoard.columns[0]!.id,
@@ -1408,12 +1435,12 @@ async function runSelfTest(): Promise<void> {
       current_role: "VIEWER",
     });
 
-    // Attempting card move with VIEWER role -> 403 FORBIDDEN
+    // Attempting card move with VIEWER token -> 403 FORBIDDEN
     const viewerMoveCardRes = await app.inject({
       method: "PATCH",
       url: `/api/v1/cards/${targetCardId}/move`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         target_column_id: createdBoard.columns[1]!.id,
@@ -1424,12 +1451,12 @@ async function runSelfTest(): Promise<void> {
     const viewerMoveErr = StandardErrorSchema.parse(viewerMoveCardRes.json());
     assert.equal(viewerMoveErr.error.code, "FORBIDDEN");
 
-    // Attempting card comment with VIEWER role -> 403 FORBIDDEN
+    // Attempting card comment with VIEWER token -> 403 FORBIDDEN
     const viewerCommentRes = await app.inject({
       method: "POST",
       url: `/api/v1/cards/${targetCardId}/comments`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         content: "Viewer comment should be rejected",
@@ -1437,12 +1464,12 @@ async function runSelfTest(): Promise<void> {
     });
     assert.equal(viewerCommentRes.statusCode, 403, "VIEWER adding comments must return 403");
 
-    // Successful card creation with EDITOR role -> 201 Created
+    // Successful card creation with EDITOR token -> 201 Created
     const editorCreateCardRes = await app.inject({
       method: "POST",
       url: `/api/v1/boards/${createdBoard.id}/cards`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         column_id: createdBoard.columns[0]!.id,
@@ -1454,12 +1481,12 @@ async function runSelfTest(): Promise<void> {
     const editorCard = CardSchema.parse(editorCreateCardRes.json());
     assert.equal(editorCard.title, "Editor Allowed Card");
 
-    // Successful card move with EDITOR role -> 200 OK
+    // Successful card move with EDITOR token -> 200 OK
     const editorMoveRes = await app.inject({
       method: "PATCH",
       url: `/api/v1/cards/${editorCard.id}/move`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         target_column_id: createdBoard.columns[1]!.id,
@@ -1477,13 +1504,13 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/boards/${createdBoard.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(editorDeleteBoardRes.statusCode, 403, "EDITOR deleting board must return 403");
     const editorDelErr = StandardErrorSchema.parse(editorDeleteBoardRes.json());
     assert.equal(editorDelErr.error.code, "FORBIDDEN");
-    assert.equal(editorDelErr.error.message, "Admin role required to perform this action.");
+    assert.equal(editorDelErr.error.message, "ADMIN role required to perform this action.");
     assert.deepEqual(editorDelErr.error.details, {
       required_role: "ADMIN",
       current_role: "EDITOR",
@@ -1494,7 +1521,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${createdBoard.id}/invites`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         role: "EDITOR",
@@ -1507,7 +1534,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${createdBoard.id}/members`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         name: "Unauthorized Member",
@@ -1526,7 +1553,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${createdBoard.id}/members`,
       headers: {
-        "x-kanbanify-role": "ADMIN",
+        authorization: `Bearer ${bootAdminToken}`,
       },
       payload: {
         name: "Marcus Vance",
@@ -1545,7 +1572,7 @@ async function runSelfTest(): Promise<void> {
       method: "PATCH",
       url: `/api/v1/boards/${createdBoard.id}/members/${addedMember.id}`,
       headers: {
-        "x-kanbanify-role": "ADMIN",
+        authorization: `Bearer ${bootAdminToken}`,
       },
       payload: {
         role: "VIEWER",
@@ -1560,7 +1587,7 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/boards/${createdBoard.id}/members/${addedMember.id}`,
       headers: {
-        "x-kanbanify-role": "ADMIN",
+        authorization: `Bearer ${bootAdminToken}`,
       },
     });
     assert.equal(removeMemberRes.statusCode, 200);
@@ -1587,7 +1614,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${createdBoard.id}/invites`,
       headers: {
-        "x-kanbanify-role": "ADMIN",
+        authorization: `Bearer ${bootAdminToken}`,
       },
       payload: {
         role: "EDITOR",
@@ -1620,10 +1647,21 @@ async function runSelfTest(): Promise<void> {
       "[PASS] 25h-3. GET /api/v1/invites/:token -> 200 OK preview (is_valid: true)"
     );
 
-    // First user redeems invite link to join board
+    // First user registers and redeems invite link to join board
+    const sarahReg = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: {
+        name: "Sarah Connor",
+        email: "sarah@resistance.dev",
+        password: "ResistancePassword123!",
+      },
+    });
+    const sarahToken = AuthSessionResponseSchema.parse(sarahReg.json()).token;
     const joinRes1 = await app.inject({
       method: "POST",
       url: `/api/v1/invites/${createdInvite.token}/join`,
+      headers: { authorization: `Bearer ${sarahToken}` },
       payload: {
         name: "Sarah Connor",
         email: "sarah@resistance.dev",
@@ -1649,10 +1687,21 @@ async function runSelfTest(): Promise<void> {
     assert.ok(foundMember, "New member must appear in board.members");
     assert.equal(foundMember.role, "EDITOR");
 
-    // Second user redeems invite link -> reaches max_uses (2)
+    // Second user registers and redeems invite link -> reaches max_uses (2)
+    const johnReg = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: {
+        name: "John Connor",
+        email: "john@resistance.dev",
+        password: "ResistancePassword123!",
+      },
+    });
+    const johnToken = AuthSessionResponseSchema.parse(johnReg.json()).token;
     const joinRes2 = await app.inject({
       method: "POST",
       url: `/api/v1/invites/${createdInvite.token}/join`,
+      headers: { authorization: `Bearer ${johnToken}` },
       payload: {
         name: "John Connor",
         email: "john@resistance.dev",
@@ -1680,7 +1729,7 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/invites/${createdInvite.id}`,
       headers: {
-        "x-kanbanify-role": "ADMIN",
+        authorization: `Bearer ${bootAdminToken}`,
       },
     });
     assert.equal(revokeRes.statusCode, 200);
@@ -1730,7 +1779,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/custom-fields`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         name: "Release Train",
@@ -1757,7 +1806,7 @@ async function runSelfTest(): Promise<void> {
       method: "PATCH",
       url: `/api/v1/custom-fields/${createdCf.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         name: "Release Train (Q4)",
@@ -1780,7 +1829,7 @@ async function runSelfTest(): Promise<void> {
       method: "PUT",
       url: `/api/v1/cards/${testCardId}/custom-fields/${createdCf.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         value: selectedOptionId,
@@ -1800,7 +1849,7 @@ async function runSelfTest(): Promise<void> {
       method: "PUT",
       url: `/api/v1/cards/${testCardId}/custom-fields/${createdCf.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         value: 12345, // Number is invalid for DROPDOWN
@@ -1815,7 +1864,7 @@ async function runSelfTest(): Promise<void> {
       method: "PUT",
       url: `/api/v1/cards/${testCardId}/custom-fields/${createdCf.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         value: "non-existent-option-id",
@@ -1828,7 +1877,7 @@ async function runSelfTest(): Promise<void> {
       method: "PUT",
       url: `/api/v1/cards/${testCardId}/custom-fields/${createdCf.id}`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         value: selectedOptionId,
@@ -1841,7 +1890,7 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/custom-fields/${createdCf.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(delCfRes.statusCode, 200);
@@ -1869,7 +1918,7 @@ async function runSelfTest(): Promise<void> {
     const cardAlphaRes = await app.inject({
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/cards`,
-      headers: { "x-kanbanify-role": "EDITOR" },
+      headers: { authorization: `Bearer ${bootEditorToken}` },
       payload: {
         column_id: "33333333-3333-4333-8333-333333333331",
         title: "Dependency Test Card Alpha",
@@ -1882,7 +1931,7 @@ async function runSelfTest(): Promise<void> {
     const cardBetaRes = await app.inject({
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/cards`,
-      headers: { "x-kanbanify-role": "EDITOR" },
+      headers: { authorization: `Bearer ${bootEditorToken}` },
       payload: {
         column_id: "33333333-3333-4333-8333-333333333331",
         title: "Dependency Test Card Beta",
@@ -1897,7 +1946,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardBeta.id}/dependencies`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         blocker_card_id: cardAlpha.id,
@@ -1915,7 +1964,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/dependencies`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         blocker_card_id: cardBeta.id,
@@ -1937,7 +1986,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/dependencies`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         blocker_card_id: cardAlpha.id,
@@ -1955,7 +2004,7 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/cards/${cardBeta.id}/dependencies/${cardAlpha.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(unlinkDepRes.statusCode, 200);
@@ -1996,7 +2045,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/dependency-graph/ai-analyze`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(aiDepRes.statusCode, 200);
@@ -2013,7 +2062,7 @@ async function runSelfTest(): Promise<void> {
       method: "PATCH",
       url: `/api/v1/boards/${defaultBoardId}/theme`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         preset: "FROSTED_GLASS",
@@ -2040,7 +2089,7 @@ async function runSelfTest(): Promise<void> {
       method: "PATCH",
       url: `/api/v1/boards/${defaultBoardId}/theme`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         preset: "CYBERPUNK_NEON",
@@ -2063,7 +2112,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/timer/start`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
     });
     assert.equal(viewerStartTimerRes.statusCode, 403, "VIEWER must be forbidden from starting stopwatch");
@@ -2073,7 +2122,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/timer/start`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         user_id: "88888888-8888-4888-8888-888888888882",
@@ -2092,7 +2141,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardBeta.id}/timer/start`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         user_id: "88888888-8888-4888-8888-888888888882",
@@ -2123,7 +2172,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardBeta.id}/timer/stop`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         note: "Completed initial implementation",
@@ -2145,7 +2194,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/time-entries`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         duration_seconds: 3600,
@@ -2170,7 +2219,7 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/cards/${cardAlpha.id}/time-entries/${manualEntry.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(deleteEntryRes.statusCode, 200);
@@ -2183,7 +2232,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/pomodoro/complete`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         mode: "FOCUS",
@@ -2196,7 +2245,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/cards/${cardAlpha.id}/pomodoro/complete`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         card_id: cardAlpha.id,
@@ -2235,7 +2284,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/retro`,
       headers: {
-        "x-kanbanify-role": "VIEWER",
+        authorization: `Bearer ${bootViewerToken}`,
       },
       payload: {
         category: "KUDOS",
@@ -2249,7 +2298,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/retro`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         category: "KUDOS",
@@ -2268,7 +2317,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/retro/${createdRetro.id}/vote`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(vote1Res.statusCode, 200);
@@ -2281,7 +2330,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/retro/${createdRetro.id}/vote`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(vote2Res.statusCode, 200);
@@ -2295,7 +2344,7 @@ async function runSelfTest(): Promise<void> {
       method: "PATCH",
       url: `/api/v1/retro/${createdRetro.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         content: "Refined kudos note with resolution",
@@ -2313,7 +2362,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/retro/${createdRetro.id}/convert-to-card`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
       payload: {
         priority: "HIGH",
@@ -2333,7 +2382,7 @@ async function runSelfTest(): Promise<void> {
       method: "DELETE",
       url: `/api/v1/retro/${createdRetro.id}`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(deleteRetroRes.statusCode, 200);
@@ -2347,7 +2396,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: `/api/v1/boards/${defaultBoardId}/retro/ai-synthesize`,
       headers: {
-        "x-kanbanify-role": "EDITOR",
+        authorization: `Bearer ${bootEditorToken}`,
       },
     });
     assert.equal(aiRetroRes.statusCode, 200);

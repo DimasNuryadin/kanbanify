@@ -134,6 +134,7 @@ export function CalendarView({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              aria-label="Previous month"
               onClick={handlePrevMonth}
               className="rounded-lg border border-zinc-200/80 bg-zinc-50 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
             >
@@ -148,6 +149,7 @@ export function CalendarView({
             </button>
             <button
               type="button"
+              aria-label="Next month"
               onClick={handleNextMonth}
               className="rounded-lg border border-zinc-200/80 bg-zinc-50 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
             >
