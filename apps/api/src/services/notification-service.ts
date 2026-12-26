@@ -5,7 +5,7 @@ import type {
   Card,
   Notification,
   NotificationType,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 
 export class NotificationService {
   private readonly byUser = new Map<string, Notification[]>();

@@ -1069,7 +1069,7 @@ async function runSmokeTests() {
   );
   const mockTrelloPayload = {
     name: "Imported Q4 Platform Roadmap (Trello Export)",
-    desc: "Native Trello JSON export imported into Kinetix Phase 4",
+    desc: "Native Trello JSON export imported into Kanbanify Phase 4",
     lists: [
       { id: "trello-list-1", name: "Backlog", pos: 16384, closed: false },
       { id: "trello-list-2", name: "In Progress", pos: 32768, closed: false },
@@ -1090,7 +1090,7 @@ async function runSmokeTests() {
     cards: [
       {
         id: "trello-card-1",
-        name: "Migrate Kafka Consumer Group to Kinetix V4",
+        name: "Migrate Kafka Consumer Group to Kanbanify V4",
         desc: "Ensure zero-downtime partition rebalance and telemetry hooks.",
         idList: "trello-list-2",
         pos: 16384,
@@ -1193,7 +1193,7 @@ async function runSmokeTests() {
   assert.ok(
     typeof exportCsvBody.csv_data === "string" &&
       exportCsvBody.csv_data.includes("Card ID,Title,Column,Priority") &&
-      exportCsvBody.csv_data.includes("Migrate Kafka Consumer Group to Kinetix V4"),
+      exportCsvBody.csv_data.includes("Migrate Kafka Consumer Group to Kanbanify V4"),
     "Expected csv_data to include header row and imported card title"
   );
 

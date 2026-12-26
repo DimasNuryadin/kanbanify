@@ -1,4 +1,4 @@
-import type { ErrorCode, StandardError } from "@kinetix/contracts";
+import type { ErrorCode, StandardError } from "@kanbanify/contracts";
 
 export class AppError extends Error {
   public readonly statusCode: number;

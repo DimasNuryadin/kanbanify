@@ -55,8 +55,8 @@ import {
   type CardTimeTrackingSummary,
   type RetroItem,
   type TimeEntry,
-} from "@kinetix/contracts";
-import { DEFAULT_CARD_TIME_TRACKING } from "@kinetix/contracts";
+} from "@kanbanify/contracts";
+import { DEFAULT_CARD_TIME_TRACKING } from "@kanbanify/contracts";
 import * as schema from "./schema.js";
 import { AppError } from "../errors.js";
 import { isProductionEnv } from "../security.js";
@@ -164,7 +164,7 @@ export const PRESEEDED_USERS: UserRecord[] = [
   {
     id: "88888888-8888-4888-8888-888888888881",
     name: "Alex Rivera",
-    email: "alex@kinetix.dev",
+    email: "alex@kanbanify.dev",
     password_hash: null,
     avatar_url: null,
     initials: "AR",
@@ -175,7 +175,7 @@ export const PRESEEDED_USERS: UserRecord[] = [
   {
     id: "88888888-8888-4888-8888-888888888882",
     name: "Maya Lin",
-    email: "maya@kinetix.dev",
+    email: "maya@kanbanify.dev",
     password_hash: null,
     avatar_url: null,
     initials: "ML",
@@ -186,7 +186,7 @@ export const PRESEEDED_USERS: UserRecord[] = [
   {
     id: "88888888-8888-4888-8888-888888888883",
     name: "Samir Patel",
-    email: "samir@kinetix.dev",
+    email: "samir@kanbanify.dev",
     password_hash: null,
     avatar_url: null,
     initials: "SP",
@@ -197,7 +197,7 @@ export const PRESEEDED_USERS: UserRecord[] = [
   {
     id: "88888888-8888-4888-8888-888888888884",
     name: "Elena Rostova",
-    email: "elena@kinetix.dev",
+    email: "elena@kanbanify.dev",
     password_hash: null,
     avatar_url: null,
     initials: "ER",
@@ -693,7 +693,7 @@ function createPreseededMemoryStore(): InMemoryStore {
   boards.set(SEED_BOARD_ID, {
     id: SEED_BOARD_ID,
     workspace_id: DEFAULT_WORKSPACE_ID,
-    title: "Kinetix Platform Launch",
+    title: "Kanbanify Platform Launch",
     description:
       "High-craftsmanship real-time workspace uniting Trello visual fluidity with Linear engineering precision.",
     is_starred: true,
@@ -1037,7 +1037,7 @@ function createPreseededMemoryStore(): InMemoryStore {
         {
           id: "dddddddd-dddd-4ddd-8ddd-dddddddd0002",
           name: "Redis PubSub Sequence Diagram",
-          url: "https://architecture.kinetix.dev/redis-pubsub",
+          url: "https://architecture.kanbanify.dev/redis-pubsub",
           type: "link",
           created_at: "2026-11-08T08:30:00.000Z",
         },
@@ -1463,7 +1463,7 @@ function createPreseededMemoryStore(): InMemoryStore {
         {
           id: "dddddddd-dddd-4ddd-8ddd-dddddddd0001",
           name: "Fractional Indexing Technical Spec.md",
-          url: "https://figma.com/file/kinetix-fractional-index",
+          url: "https://figma.com/file/kanbanify-fractional-index",
           type: "link",
           created_at: "2026-11-06T10:00:00.000Z",
         },
@@ -1827,7 +1827,7 @@ export class StorageRepository {
     const url =
       databaseUrl ??
       process.env.DATABASE_URL ??
-      "postgresql://kinetix:kinetix_secret@localhost:5432/kinetix_db";
+      "postgresql://kanbanify:kanbanify_secret@localhost:5432/kanbanify_db";
 
     if (process.env.FORCE_IN_MEMORY_DB === "true") {
       if (isProductionEnv()) {
@@ -4931,7 +4931,7 @@ export class StorageRepository {
     }
 
     // Resolve or create member
-    const email = joiningUser.email?.toLowerCase().trim() || "guest@kinetix.dev";
+    const email = joiningUser.email?.toLowerCase().trim() || "guest@kanbanify.dev";
     const name = joiningUser.name?.trim() || "Guest Contributor";
     const initials =
       joiningUser.initials ||

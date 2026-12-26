@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AuthSessionResponseSchema, AuthUserSchema } from "@kinetix/contracts";
+import { AuthSessionResponseSchema, AuthUserSchema } from "@kanbanify/contracts";
 import { z } from "zod";
 import { buildApp } from "./app.js";
 import {
@@ -30,13 +30,12 @@ async function runSecurityTests(): Promise<void> {
     }
     console.info("[PASS] S1. Unauthenticated protected routes return 401 UNAUTHORIZED");
 
-    // 2. Role override headers (X-Kanbanify-Role / X-Kinetix-Role) without token must return 401
+    // 2. Role override headers (X-Kanbanify-Role / X-Kanbanify-Role) without token must return 401
     const spoofNoToken = await app.inject({
       method: "POST",
       url: "/api/v1/boards",
       headers: {
         "x-kanbanify-role": "ADMIN",
-        "x-kinetix-role": "ADMIN",
       },
       payload: { title: "Spoofed Board" },
     });
@@ -75,7 +74,6 @@ async function runSecurityTests(): Promise<void> {
       headers: {
         authorization: `Bearer ${viewerToken}`,
         "x-kanbanify-role": "ADMIN",
-        "x-kinetix-role": "ADMIN",
       },
       payload: { column_id: colId, title: "Escalated Card", position: "z0" },
     });

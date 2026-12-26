@@ -104,7 +104,7 @@ flowchart LR
 | **Web App** | `apps/web` | `3000` | `http://localhost:3000` |
 | **Core API & WS** | `apps/api` | `8000` | `http://localhost:8000` (`ws://localhost:8000/ws/boards/:boardId`) |
 | **AI Engine** | `services/ai-engine` | `8001` | `http://localhost:8001` |
-| **PostgreSQL** | `infrastructure/docker` | `5432` | `postgresql://kinetix:kinetix_secret@localhost:5432/kinetix_db` |
+| **PostgreSQL** | `infrastructure/docker` | `5432` | `postgresql://kanbanify:kanbanify_secret@localhost:5432/kanbanify_db` |
 | **Redis** | `infrastructure/docker` | `6379` | `redis://localhost:6379/0` |
 
 ---
@@ -333,7 +333,7 @@ npm run test:e2e
 - **Outbound Webhook Integrations (`apps/api` Webhook Dispatcher):**
   - Configure outbound webhooks per board (`GET/POST /api/v1/boards/:boardId/webhooks`, `PATCH/DELETE /api/v1/webhooks/:webhookId`) targeting **Slack**, **Discord**, or **Custom HTTP endpoints**.
   - Event subscriptions: `CARD_CREATED`, `CARD_MOVED`, `CARD_ARCHIVED`, `COMMENT_ADDED`, and `AUTOMATION_TRIGGERED`.
-  - **Cryptographic Security:** Each outgoing webhook request includes an `X-Kanbanify-Signature` (and `X-Kinetix-Signature`) HMAC-SHA256 signature, `X-Kanbanify-Event`, and unique `X-Kinetix-Delivery-Id`.
+  - **Cryptographic Security:** Each outgoing webhook request includes an `X-Kanbanify-Signature` (and `X-Kanbanify-Signature`) HMAC-SHA256 signature, `X-Kanbanify-Event`, and unique `X-Kanbanify-Delivery-Id`.
 - **✨ AI Smart Notification Formatter (`POST /internal/v1/format-notification` $\rightarrow$ `services/ai-engine`):**
   - Compiles raw board activities and events into native **Slack Block Kit** (`slack_block_kit_payload`) and **Discord Rich Embed** (`discord_embed_payload`) structures, complete with header blocks, field summaries, actor attributions, and color coding (green for Done, red for Urgent/Archived, blurple for In Progress).
   - Includes a one-click **AI Daily Digest** generator summarizing recent board changes into executive ChatOps updates.

@@ -3,7 +3,7 @@ import {
   WSMessageSchema,
   type WSEventType,
   type WSMessage,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 
 export interface SocketLike {
   readyState: number;
@@ -12,7 +12,7 @@ export interface SocketLike {
   on(event: string, listener: (...args: unknown[]) => void): void;
 }
 
-const REDIS_CHANNEL_PREFIX = "kinetix:board:";
+const REDIS_CHANNEL_PREFIX = "kanbanify:board:";
 
 export class BoardRealtimeHub {
   private readonly connectionsByBoard = new Map<string, Set<SocketLike>>();

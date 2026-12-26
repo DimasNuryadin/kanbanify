@@ -1,20 +1,20 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: kinetix-postgres
+    container_name: kanbanify-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-kinetix}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kinetix_secret}
-      POSTGRES_DB: ${POSTGRES_DB:-kinetix_db}
+      POSTGRES_USER: ${POSTGRES_USER:-kanbanify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kanbanify_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-kanbanify_db}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - kinetix-net
+      - kanbanify-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kinetix} -d ${POSTGRES_DB:-kinetix_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kanbanify} -d ${POSTGRES_DB:-kanbanify_db}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,7 +22,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: kinetix-redis
+    container_name: kanbanify-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -30,7 +30,7 @@ services:
     volumes:
       - redis_data:/data
     networks:
-      - kinetix-net
+      - kanbanify-net
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -42,7 +42,7 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/ai-engine.Dockerfile
-    container_name: kinetix-ai-engine
+    container_name: kanbanify-ai-engine
     restart: unless-stopped
     environment:
       AI_ENGINE_PORT: 8001
@@ -52,7 +52,7 @@ services:
     ports:
       - "${AI_ENGINE_PORT:-8001}:8001"
     networks:
-      - kinetix-net
+      - kanbanify-net
     healthcheck:
       test:
         [
@@ -70,7 +70,7 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/api.Dockerfile
-    container_name: kinetix-api
+    container_name: kanbanify-api
     restart: unless-stopped
     depends_on:
       postgres:
@@ -82,7 +82,7 @@ services:
     environment:
       API_PORT: 8000
       API_HOST: 0.0.0.0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-kinetix}:${POSTGRES_PASSWORD:-kinetix_secret}@postgres:5432/${POSTGRES_DB:-kinetix_db}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kanbanify}:${POSTGRES_PASSWORD:-kanbanify_secret}@postgres:5432/${POSTGRES_DB:-kanbanify_db}
       REDIS_URL: redis://redis:6379/0
       INTERNAL_AI_ENGINE_URL: http://ai-engine:8001
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-orca_internal_sync_token_2026}
@@ -90,7 +90,7 @@ services:
     ports:
       - "${API_PORT:-8000}:8000"
     networks:
-      - kinetix-net
+      - kanbanify-net
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health > /dev/null || exit 1"]
       interval: 5s
@@ -106,7 +106,7 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
         NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws}
         NEXT_PUBLIC_USE_MOCK: ${NEXT_PUBLIC_USE_MOCK:-false}
-    container_name: kinetix-web
+    container_name: kanbanify-web
     restart: unless-stopped
     depends_on:
       api:
@@ -120,7 +120,7 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
     networks:
-      - kinetix-net
+      - kanbanify-net
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]
       interval: 10s
@@ -129,7 +129,7 @@ services:
       start_period: 15s
 
 networks:
-  kinetix-net:
+  kanbanify-net:
     driver: bridge
 
 volumes:

@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Clock,
 } from "lucide-react";
-import { Card, UpdateCardRequest } from "@kinetix/contracts";
+import { Card, UpdateCardRequest } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { getDueDateStatus, LABEL_COLOR_MAP } from "@/lib/trello-theme";
 

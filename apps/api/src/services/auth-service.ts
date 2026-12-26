@@ -7,7 +7,7 @@ import {
   type BoardRole,
   type LoginRequest,
   type RegisterRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { AppError } from "../errors.js";
 import type { StorageRepository, UserRecord } from "../db/repository.js";
 import { getRequiredSecret, isDemoAuthEnabled } from "../security.js";
@@ -125,7 +125,7 @@ export class AuthService {
     }
     const rawDemoUsers = await this.repository.getDemoUsers();
     // Return the 3 primary demo accounts (ADMIN, EDITOR, VIEWER) as specified in contract
-    const demoEmails = ["alex@kinetix.dev", "maya@kinetix.dev", "elena@kinetix.dev"];
+    const demoEmails = ["alex@kanbanify.dev", "maya@kanbanify.dev", "elena@kanbanify.dev"];
     const filtered = demoEmails
       .map((email) => rawDemoUsers.find((u) => u.email.toLowerCase() === email))
       .filter((u): u is NonNullable<typeof u> => Boolean(u));

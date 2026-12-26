@@ -599,7 +599,7 @@ _SHARED_SCHEMAS_PATH = (
 
 if _SHARED_SCHEMAS_PATH.is_file():
     _spec = importlib.util.spec_from_file_location(
-        "kinetix_shared_contracts_schemas", _SHARED_SCHEMAS_PATH
+        "kanbanify_shared_contracts_schemas", _SHARED_SCHEMAS_PATH
     )
     if _spec is not None and _spec.loader is not None:
         _module = importlib.util.module_from_spec(_spec)

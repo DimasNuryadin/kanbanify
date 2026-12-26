@@ -27,7 +27,7 @@ import {
   ActiveCardTimerSchema,
   RetroItem,
   RetroItemSchema,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { z } from "zod";
 
 export const WS_BASE_URL =

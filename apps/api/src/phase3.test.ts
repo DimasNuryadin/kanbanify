@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AuthUserSchema, BoardSchema, CardSchema, NotificationSchema } from "@kinetix/contracts";
+import { AuthUserSchema, BoardSchema, CardSchema, NotificationSchema } from "@kanbanify/contracts";
 import { z } from "zod";
 import { buildApp } from "./app.js";
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, Sparkles, UserPlus, X } from "lucide-react";
-import { BoardRole } from "@kinetix/contracts";
+import { BoardRole } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 

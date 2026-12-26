@@ -38,7 +38,7 @@ import {
   BoardVisibility,
   CreateBoardRequest,
   TrelloImportResult,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import {
   DEMO_USERS,
   hasValidAuthSession,

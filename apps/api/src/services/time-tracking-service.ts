@@ -7,7 +7,7 @@ import {
   type TimeEntry,
   CardSchema,
   TimeEntrySchema,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { StorageRepository } from "../db/repository.js";
 import { BoardRealtimeHub } from "../ws/hub.js";
 import { AppError } from "../errors.js";

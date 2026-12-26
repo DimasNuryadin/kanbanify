@@ -109,7 +109,7 @@ import {
   UpdateRetroItemRequest,
   VoteRetroItemResponse,
   VoteRetroItemResponseSchema,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { z } from "zod";
 import { mockApi } from "./mock-data";
 

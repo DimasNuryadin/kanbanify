@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { UpdateCardRequest, UpdateColumnRequest } from "@kinetix/contracts";
+import { UpdateCardRequest, UpdateColumnRequest } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { LABEL_COLOR_MAP } from "@/lib/trello-theme";
 

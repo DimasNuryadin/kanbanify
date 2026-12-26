@@ -1,5 +1,5 @@
 # ==============================================================================
-# Kinetix Web Frontend Dockerfile (Next.js 16 — Port 3000)
+# Kanbanify Web Frontend Dockerfile (Next.js 16 — Port 3000)
 # Build Context: Monorepo Root (.)
 # ==============================================================================
 FROM node:20-alpine AS base

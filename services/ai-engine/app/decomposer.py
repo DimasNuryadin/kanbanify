@@ -32,7 +32,7 @@ from app.contracts import (
     SuggestedSubtaskSchema,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.decomposer")
+logger = logging.getLogger("kanbanify.ai_engine.decomposer")
 
 FIBONACCI_POINTS: tuple[int, ...] = (1, 2, 3, 5, 8)
 BASE62_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -311,7 +311,7 @@ DOMAIN_PROFILES: tuple[DomainProfile, ...] = (
             "Confirm WebSocket `WSMessageSchema` broadcast reaches subscribed board peers",
         ),
         acceptance_criteria=(
-            "Request and response bodies validate 1:1 against `@kinetix/contracts` and `schemas.py`",
+            "Request and response bodies validate 1:1 against `@kanbanify/contracts` and `schemas.py`",
             "All error paths (`400`, `401`, `404`, `500`) return the canonical `StandardErrorSchema` envelope",
             "Mutations broadcast real-time `WSMessageSchema` events to connected board clients",
         ),
@@ -808,7 +808,7 @@ async def _call_llm_decompose(
 ) -> AIDecomposeResponseSchema:
     """Call OpenAI-compatible chat completions endpoint in JSON mode via `httpx`."""
     system_prompt = (
-        "You are the Kinetix Principal AI Engineering Copilot. "
+        "You are the Kanbanify Principal AI Engineering Copilot. "
         "Break down the given Kanban card into 3 to 5 concrete, actionable engineering subtasks. "
         "Respond ONLY with a valid JSON object matching this exact schema:\n"
         "{\n"
@@ -1324,7 +1324,7 @@ async def _call_llm_enrich_card(
 ) -> AISuggestCardEnrichmentResponseSchema:
     """Call OpenAI-compatible chat completions endpoint in JSON mode for Trello Card Enrichment."""
     system_prompt = (
-        "You are the Kinetix Principal AI Trello Power-Up Enrichment Copilot. "
+        "You are the Kanbanify Principal AI Trello Power-Up Enrichment Copilot. "
         "Given a card title, description, board context, and available labels, generate a complete "
         "enrichment package. Respond ONLY with a valid JSON object matching this exact schema:\n"
         "{\n"

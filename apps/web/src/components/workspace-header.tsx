@@ -38,7 +38,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Priority, UpdateBoardRequest } from "@kinetix/contracts";
+import { Priority, UpdateBoardRequest } from "@kanbanify/contracts";
 import {
   DEMO_USERS,
   DueFilter,
@@ -47,7 +47,7 @@ import {
 } from "@/store/workspace-store";
 import { LABEL_COLOR_MAP } from "@/lib/trello-theme";
 import { apiClient } from "@/lib/api-client";
-import type { Notification } from "@kinetix/contracts";
+import type { Notification } from "@kanbanify/contracts";
 
 interface WorkspaceHeaderProps {
   onToggleMockMode: (nextUseMock: boolean) => void;

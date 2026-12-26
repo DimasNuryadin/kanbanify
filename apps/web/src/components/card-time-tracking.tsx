@@ -17,7 +17,7 @@ import {
   TimeEntry,
   TimeEntrySource,
   UpdateCardRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 import { formatHoursOrMinutes, formatSecondsToHMS } from "./kanban-board";

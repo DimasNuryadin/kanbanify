@@ -24,7 +24,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { AuthUser, BoardRole } from "@kinetix/contracts";
+import { AuthUser, BoardRole } from "@kanbanify/contracts";
 import { DEMO_USERS, hasValidAuthSession, useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 
@@ -231,7 +231,7 @@ function LoginForm() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="alex@kinetix.dev"
+                  placeholder="alex@kanbanify.dev"
                   required
                   disabled={isLoading}
                   className="w-full rounded-xl border border-zinc-200 bg-white pl-10 pr-3.5 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-indigo-400"
@@ -417,7 +417,7 @@ function LoginForm() {
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-zinc-800">
               <div className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold text-zinc-200">Kinetix Sprint 42</span>
+                <span className="text-xs font-bold text-zinc-200">Kanbanify Sprint 42</span>
                 <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[9px] font-bold text-indigo-300">
                   WORKSPACE
                 </span>

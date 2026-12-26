@@ -33,7 +33,7 @@ from app.contracts import (
     RetroItemSchema,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.retro_synthesizer")
+logger = logging.getLogger("kanbanify.ai_engine.retro_synthesizer")
 
 
 def _format_hours(hours: float) -> str:
@@ -552,7 +552,7 @@ async def _call_llm_synthesize_retro(
     deterministic_baseline = synthesize_retro_with_heuristics(request)
 
     system_prompt = (
-        "You are the Kinetix Principal AI Agile Coach & Sprint Retrospective Synthesizer. "
+        "You are the Kanbanify Principal AI Agile Coach & Sprint Retrospective Synthesizer. "
         "Given sprint retrospective items (category, content, votes), completed cards count, "
         "overdue cards count, total estimated hours, and total logged hours, synthesize a comprehensive "
         "agile retrospective report. "

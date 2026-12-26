@@ -47,7 +47,7 @@ import {
   Priority,
   UpdateBoardRequest,
   UpdateCardRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { PRIORITY_STYLES } from "./kanban-board";
 import { CardTimeTrackingSection } from "./card-time-tracking";
 import { useWorkspaceStore } from "@/store/workspace-store";

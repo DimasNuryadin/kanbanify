@@ -34,13 +34,13 @@ Kanbanify has a feature-rich monorepo foundation with Next.js 16 / React 19 (`ap
 
 2. **Client-Controlled Role Assignment & User Impersonation via Request Headers**
    - **Location:** `apps/api/src/services/rbac-guard.ts` (lines 16–63), `apps/web/src/lib/api-client.ts` (lines 132–134).
-   - **Root Cause:** `resolveActorAndRole()` reads `X-Kanbanify-Role` / `X-Kinetix-Role` headers and assigns `ADMIN`, `EDITOR`, or `VIEWER` directly—even overriding a valid `Bearer` token's role or impersonating demo users without authentication.
+   - **Root Cause:** `resolveActorAndRole()` reads `X-Kanbanify-Role` / `X-Kanbanify-Role` headers and assigns `ADMIN`, `EDITOR`, or `VIEWER` directly—even overriding a valid `Bearer` token's role or impersonating demo users without authentication.
    - **Impact:** Complete privilege escalation to `ADMIN` by any client sending `X-Kanbanify-Role: ADMIN`.
 
 3. **Substring Bearer Token Forgery & Passwordless Demo Login**
    - **Location:** `apps/api/src/services/auth-service.ts` (lines 212–219, 245–258).
    - **Root Cause:** `resolveUserFromToken()` checks `token.includes("alex") || token.includes("admin")` (and `"maya"`/`"editor"`, `"elena"`/`"viewer"`) before verifying JWT signatures. Additionally, `login()` skips password verification whenever `user.password_hash === null`.
-   - **Impact:** Sending `Authorization: Bearer admin` authenticates as `alex@kinetix.dev` (`ADMIN`).
+   - **Impact:** Sending `Authorization: Bearer admin` authenticates as `alex@kanbanify.dev` (`ADMIN`).
 
 4. **Missing Authentication on Core Workspace, Board & WebSocket Endpoints**
    - **Location:** `apps/api/src/app.ts` (lines 359–445, 845, 2595–2626).
@@ -100,6 +100,6 @@ Kanbanify has a feature-rich monorepo foundation with Next.js 16 / React 19 (`ap
 
 ## 4. Technical Debt & Hygiene Findings
 
-- **Dual Branding (`Kinetix` vs `Kanbanify`):** Package names (`@kinetix/api`, `@kinetix/web`, `@kinetix/contracts`), DB defaults (`kinetix_db`), Redis prefix (`kinetix:board:`), and UI copy (`"Open Trello Butler Automation Center"`, `"Across all active Trello checklists"`) mix legacy names.
+- **Dual Branding (`Kanbanify` vs `Kanbanify`):** Package names (`@kanbanify/api`, `@kanbanify/web`, `@kanbanify/contracts`), DB defaults (`kanbanify_db`), Redis prefix (`kanbanify:board:`), and UI copy (`"Open Trello Butler Automation Center"`, `"Across all active Trello checklists"`) mix legacy names.
 - **Multiple Lockfiles:** Both root `package-lock.json` and `apps/web/package-lock.json` exist, triggering Next.js Turbopack workspace root warnings.
 - **Broken Lint Script:** `apps/web/package.json` uses `"lint": "next lint"`, which is unsupported in Next.js 16.

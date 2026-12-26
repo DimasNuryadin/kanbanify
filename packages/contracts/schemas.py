@@ -1,5 +1,5 @@
 """
-Kinetix Shared Physical Data Contracts (Pydantic v2).
+Kanbanify Shared Physical Data Contracts (Pydantic v2).
 Mirrors `packages/contracts/index.ts` 1:1 across REST, WebSocket, and AI Engine boundaries.
 """
 
@@ -209,7 +209,7 @@ class SprintHealthStatusEnum(str, Enum):
 
 class BoardImportFormatEnum(str, Enum):
     TRELLO_JSON = "trello_json"
-    KINETIX_JSON = "kinetix_json"
+    KANBANIFY_JSON = "kanbanify_json"
 
 
 class ErrorCodeEnum(str, Enum):

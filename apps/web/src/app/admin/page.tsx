@@ -13,7 +13,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import type { AuthUser, BoardRole } from "@kinetix/contracts";
+import type { AuthUser, BoardRole } from "@kanbanify/contracts";
 import { AuthGuard } from "@/components/auth-guard";
 import { apiClient, ApiHttpError } from "@/lib/api-client";
 import { useWorkspaceStore } from "@/store/workspace-store";

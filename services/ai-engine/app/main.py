@@ -1,5 +1,5 @@
 """
-Kinetix Internal AI Engine Service (`services/ai-engine` — FastAPI Port `8001`).
+Kanbanify Internal AI Engine Service (`services/ai-engine` — FastAPI Port `8001`).
 Stateless AI task decomposition, Trello Power-Up smart card enrichment & risk analysis microservice.
 """
 
@@ -45,9 +45,9 @@ from app.rule_parser import parse_automation
 
 
 def create_app() -> FastAPI:
-    """Create and configure the Kinetix AI Engine FastAPI application."""
+    """Create and configure the Kanbanify AI Engine FastAPI application."""
     application = FastAPI(
-        title="Kinetix Internal AI Engine",
+        title="Kanbanify Internal AI Engine",
         description="Stateless AI Task Decomposer, Smart Card Enrichment & Technical Risk Analyzer (Port 8001)",
         version="1.0.0",
     )

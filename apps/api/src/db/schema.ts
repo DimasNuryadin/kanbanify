@@ -27,8 +27,8 @@ import type {
   RetroItem,
   Subtask,
   WebhookConfig,
-} from "@kinetix/contracts";
-import { DEFAULT_CARD_TIME_TRACKING, DEFAULT_THEME_CONFIG } from "@kinetix/contracts";
+} from "@kanbanify/contracts";
+import { DEFAULT_CARD_TIME_TRACKING, DEFAULT_THEME_CONFIG } from "@kanbanify/contracts";
 
 export const priorityEnum = pgEnum("priority", [
   "LOW",

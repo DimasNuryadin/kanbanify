@@ -15,7 +15,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { BoardTemplate, CreateBoardRequest } from "@kinetix/contracts";
+import { BoardTemplate, CreateBoardRequest } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
 interface BoardTemplatesModalProps {

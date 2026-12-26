@@ -15,7 +15,7 @@ import {
   BoardTemplate,
   BoardVisibility,
   CreateBoardRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import {
   CURATED_BOARD_BACKGROUNDS,
   CuratedBackgroundOption,

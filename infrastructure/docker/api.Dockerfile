@@ -1,5 +1,5 @@
 # ==============================================================================
-# Kinetix Core API & WebSocket Server Dockerfile (Fastify v5 — Port 8000)
+# Kanbanify Core API & WebSocket Server Dockerfile (Fastify v5 — Port 8000)
 # Build Context: Monorepo Root (.)
 # ==============================================================================
 FROM node:20-alpine

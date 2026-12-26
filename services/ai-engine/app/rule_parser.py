@@ -31,7 +31,7 @@ from app.contracts import (
     PriorityEnum,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.rule_parser")
+logger = logging.getLogger("kanbanify.ai_engine.rule_parser")
 
 # ============================================================================
 # BILINGUAL SYNONYM & KEYWORD DICTIONARIES (Indonesian & English)
@@ -876,7 +876,7 @@ async def _call_llm_parse_automation(
 ) -> AIParseAutomationResponseSchema:
     """Call external OpenAI-compatible chat completions endpoint in JSON mode for Butler rule parsing."""
     system_prompt = (
-        "You are the Kinetix Principal AI Butler Natural Language Automation Compiler. "
+        "You are the Kanbanify Principal AI Butler Natural Language Automation Compiler. "
         "Given a freeform user prompt (in Indonesian or English) and board context (columns, members, labels), "
         "parse the prompt into a structured automation rule. "
         "You MUST map column titles to column_id, member names to member_id, and label names/colors to label_id. "

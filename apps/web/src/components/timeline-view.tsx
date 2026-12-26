@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import { CalendarClock, CheckCircle2, Clock, Flag } from "lucide-react";
-import type { Card } from "@kinetix/contracts";
+import type { Card } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
 interface TimelineViewProps {

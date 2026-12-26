@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeMode, useWorkspaceStore } from "@/store/workspace-store";
 
-const THEME_STORAGE_KEY = "kinetix-theme";
+const THEME_STORAGE_KEY = "kanbanify-theme";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(

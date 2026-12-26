@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
-import { CreateCardRequest, DEFAULT_CARD_TIME_TRACKING, Priority } from "@kinetix/contracts";
+import { CreateCardRequest, DEFAULT_CARD_TIME_TRACKING, Priority } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import {
   comparePositions,

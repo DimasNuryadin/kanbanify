@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Board, BoardRole, TrelloImportResult } from "@kinetix/contracts";
+import { Board, BoardRole, TrelloImportResult } from "@kanbanify/contracts";
 import { SAMPLE_TRELLO_EXPORT_JSON } from "@/lib/mock-data";
 import { apiClient } from "@/lib/api-client";
 import { useWorkspaceStore } from "@/store/workspace-store";

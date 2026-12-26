@@ -6,7 +6,7 @@ import {
   type WebhookConfig,
   type WebhookEventType,
   type WebhookPlatform,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import type { StorageRepository } from "../db/repository.js";
 import { assertSafeWebhookUrl, getRequiredSecret } from "../security.js";
 
@@ -248,9 +248,8 @@ export class WebhookDispatcher {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       "X-Kanbanify-Event": event,
-      "X-Kinetix-Event": event,
-      "X-Kinetix-Delivery-Id": deliveryId,
-      "X-Kinetix-Signature": `sha256=${signature}`,
+      "X-Kanbanify-Delivery-Id": deliveryId,
+      "X-Kanbanify-Signature": `sha256=${signature}`,
       "User-Agent": "Kanbanify-Webhook-Dispatcher/1.0",
     };
 
@@ -338,7 +337,7 @@ export class WebhookDispatcher {
 
     const { webhook, boardId } = found;
     const board = await this.repository.getBoardById(boardId);
-    const boardTitle = board?.title ?? "Kinetix Workspace";
+    const boardTitle = board?.title ?? "Kanbanify Workspace";
     const timestamp = new Date().toISOString();
 
     const sampleEvent: WebhookEventType =

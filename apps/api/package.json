@@ -1,5 +1,5 @@
 {
-  "name": "@kinetix/api",
+  "name": "@kanbanify/api",
   "version": "0.1.0",
   "private": true,
   "description": "Kanbanify Core API & WebSocket Coordination Server",

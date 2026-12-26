@@ -18,7 +18,7 @@ import {
   CustomFieldDefinition,
   CustomFieldOption,
   CustomFieldType,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 

@@ -6,7 +6,7 @@ import {
   Checklist,
   Comment,
   Priority,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { createDeterministicUuid } from "./mock-data";
 
 export interface ButlerExecutionToast {

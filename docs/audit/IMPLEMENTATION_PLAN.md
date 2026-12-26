@@ -9,7 +9,7 @@
 
 1. **Authentication & Session Integrity (`apps/api`, `apps/web`)**
    - Remove `getDefaultAdminUser()` fallback in `rbac-guard.ts` and `/api/v1/auth/me`.
-   - Remove `X-Kanbanify-Role` / `X-Kinetix-Role` header override trust in `rbac-guard.ts` and stop sending it from `api-client.ts`.
+   - Remove `X-Kanbanify-Role` / `X-Kanbanify-Role` header override trust in `rbac-guard.ts` and stop sending it from `api-client.ts`.
    - Remove substring demo-token matching (`token.includes("alex")`, etc.) in `auth-service.ts`.
    - Require passwords for non-demo login; gate demo quick-login behind explicit `ENABLE_DEMO_AUTH=true` (disabled in production).
    - Fail startup in `NODE_ENV=production` if `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN`, or `WEBHOOK_SIGNING_SECRET` are missing or use dev defaults.

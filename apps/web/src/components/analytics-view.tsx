@@ -27,7 +27,7 @@ import {
   LabelColor,
   Priority,
   SprintHealthStatus,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import {
   computeBoardAnalyticsFromBoard,

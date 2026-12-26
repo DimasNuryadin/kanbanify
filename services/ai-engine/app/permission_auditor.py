@@ -26,7 +26,7 @@ from app.contracts import (
     BoardInviteLinkSchema,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.permission_auditor")
+logger = logging.getLogger("kanbanify.ai_engine.permission_auditor")
 
 
 def map_score_to_risk_level(score: float) -> AIPermissionRiskLevelEnum:
@@ -279,7 +279,7 @@ async def _call_llm_audit_permissions(
     deterministic_baseline = audit_permissions_with_heuristics(request)
 
     system_prompt = (
-        "You are the Kinetix Principal AI Security Engineer & Least-Privilege Access Analyzer. "
+        "You are the Kanbanify Principal AI Security Engineer & Least-Privilege Access Analyzer. "
         "Analyze board member roles (ADMIN, EDITOR, VIEWER), board visibility (PRIVATE, WORKSPACE, PUBLIC_READ), "
         "and active invite links under Zero-Trust RBAC principles. "
         "Rules: "

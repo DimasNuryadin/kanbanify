@@ -47,7 +47,7 @@ async function startServer(): Promise<void> {
 
   try {
     const address = await app.listen({ port: API_PORT, host: API_HOST });
-    console.info(`[kinetix-api] Server listening at ${address}`);
+    console.info(`[kanbanify-api] Server listening at ${address}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);

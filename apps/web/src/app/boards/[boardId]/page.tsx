@@ -2,7 +2,7 @@
 
 import React, { Suspense, use, useEffect } from "react";
 import { AuthGuard } from "@/components/auth-guard";
-import { KinetixWorkspace } from "@/components/kinetix-workspace";
+import { KanbanifyWorkspace } from "@/components/kanbanify-workspace";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { recordRecentBoard } from "@/lib/recent-boards";
 
@@ -20,7 +20,7 @@ function BoardDetailContent({ boardId }: { boardId: string }) {
     }
   }, [boardId, setActiveBoardId]);
 
-  return <KinetixWorkspace />;
+  return <KanbanifyWorkspace />;
 }
 
 export default function BoardDetailPage({ params }: BoardDetailPageProps) {

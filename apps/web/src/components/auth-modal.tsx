@@ -14,7 +14,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { AuthUser, BoardRole } from "@kinetix/contracts";
+import { AuthUser, BoardRole } from "@kanbanify/contracts";
 import { DEMO_USERS, useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 
@@ -264,7 +264,7 @@ export function AuthModal() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@kinetix.dev"
+                placeholder="name@kanbanify.dev"
                 className="w-full rounded-xl border border-zinc-200 bg-white py-2 pl-9 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400"
               />
             </div>

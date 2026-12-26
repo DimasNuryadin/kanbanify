@@ -1,4 +1,4 @@
-"""Configuration and locked environment settings for Kinetix AI Engine (Port 8001)."""
+"""Configuration and locked environment settings for Kanbanify AI Engine (Port 8001)."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ PLACEHOLDER_API_KEYS: frozenset[str] = frozenset(
 
 @dataclass(frozen=True)
 class Settings:
-    """Stateless runtime configuration bound to the Kinetix Port & Environment Registry."""
+    """Stateless runtime configuration bound to the Kanbanify Port & Environment Registry."""
 
     ai_engine_port: int = 8001
     internal_service_token: str = "orca_internal_sync_token_2026"
@@ -38,7 +38,7 @@ class Settings:
     llm_model: str = "gpt-4o-mini"
     llm_base_url: str = "https://api.openai.com/v1"
     llm_timeout_seconds: float = 12.0
-    service_name: str = "kinetix-ai-engine"
+    service_name: str = "kanbanify-ai-engine"
     service_version: str = "1.0.0"
 
     @property
@@ -65,6 +65,6 @@ def get_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
         llm_base_url=os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
         llm_timeout_seconds=float(os.getenv("LLM_TIMEOUT_SECONDS", "12.0")),
-        service_name=os.getenv("AI_ENGINE_SERVICE_NAME", "kinetix-ai-engine"),
+        service_name=os.getenv("AI_ENGINE_SERVICE_NAME", "kanbanify-ai-engine"),
         service_version="1.0.0",
     )

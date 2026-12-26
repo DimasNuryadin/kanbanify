@@ -4,7 +4,7 @@ const nextConfig = {
   agentRules: false,
   turbopack: {
     resolveAlias: {
-      "@kinetix/contracts": "./src/lib/contracts.ts",
+      "@kanbanify/contracts": "./src/lib/contracts.ts",
     },
   },
 };

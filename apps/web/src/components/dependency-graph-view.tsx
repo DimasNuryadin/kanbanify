@@ -19,7 +19,7 @@ import {
   AICriticalPathResponse,
   BoardDependencyGraph,
   Priority,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { PRIORITY_STYLES } from "./kanban-board";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";

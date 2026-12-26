@@ -130,7 +130,7 @@ import {
   UpdateRetroItemRequest,
   VoteRetroItemResponse,
   VoteRetroItemResponseSchema,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { comparePositions, generatePositionBetween } from "./fractional-index";
 
 export const SEED_BOARD_ID = "11111111-1111-4111-8111-111111111111";
@@ -269,7 +269,7 @@ export const DEMO_USERS: AuthUser[] = [
   {
     id: "88888888-8888-4888-8888-888888888881",
     name: "Alex Rivera",
-    email: "alex@kinetix.dev",
+    email: "alex@kanbanify.dev",
     avatar_url: null,
     initials: "AR",
     color: "#6366f1",
@@ -278,7 +278,7 @@ export const DEMO_USERS: AuthUser[] = [
   {
     id: "88888888-8888-4888-8888-888888888882",
     name: "Sarah Connor",
-    email: "sarah@kinetix.dev",
+    email: "sarah@kanbanify.dev",
     avatar_url: null,
     initials: "SC",
     color: "#10b981",
@@ -287,7 +287,7 @@ export const DEMO_USERS: AuthUser[] = [
   {
     id: "88888888-8888-4888-8888-888888888884",
     name: "Budi Santoso",
-    email: "budi@kinetix.dev",
+    email: "budi@kanbanify.dev",
     avatar_url: null,
     initials: "BS",
     color: "#f59e0b",
@@ -2348,7 +2348,7 @@ function synthesizeAICardEnrichment(
   } else {
     implItems = [
       `Define technical specification and acceptance criteria for "${card.title.slice(0, 42)}"`,
-      "Implement core domain logic with strict @kinetix/contracts validation",
+      "Implement core domain logic with strict @kanbanify/contracts validation",
       "Wire optimistic UI mutation and real-time WebSocket event broadcast",
     ];
     qaItems = [
@@ -2362,7 +2362,7 @@ function synthesizeAICardEnrichment(
     ? card.description
     : `${
         card.description ? `${card.description.trim()}\n\n` : ""
-      }## AI Technical Summary\n${objective}\n\n## Acceptance Criteria\n- Validated against \`@kinetix/contracts\` Zod schemas\n- Optimistic UI updates with sub-25ms perceived latency\n- Full Light & Dark mode visual parity`;
+      }## AI Technical Summary\n${objective}\n\n## Acceptance Criteria\n- Validated against \`@kanbanify/contracts\` Zod schemas\n- Optimistic UI updates with sub-25ms perceived latency\n- Full Light & Dark mode visual parity`;
 
   const existingChecklists = [...(card.checklists ?? [])];
   const lastChecklistPos =
@@ -3712,7 +3712,7 @@ export class MockApiService {
     request: TrelloImportRequest
   ): Promise<TrelloImportResult> {
     this.loadState();
-    const result = parseTrelloOrKinetixImport(request, DEFAULT_WORKSPACE.id);
+    const result = parseTrelloOrKanbanifyImport(request, DEFAULT_WORKSPACE.id);
     this.saveState(result.board);
     return result;
   }
@@ -4159,7 +4159,7 @@ export class MockApiService {
 
     const grantedRole = targetLink?.role ?? "EDITOR";
     const guestName = payload?.name || "Sarah Connor";
-    const guestEmail = payload?.email || `guest_${Date.now()}@kinetix.dev`;
+    const guestEmail = payload?.email || `guest_${Date.now()}@kanbanify.dev`;
 
     const newMember: Member = {
       id: createDeterministicUuid(),
@@ -5418,7 +5418,7 @@ export function generateBoardCsvExport(board: Board): BoardExportCsvResponse {
   });
 }
 
-export function parseTrelloOrKinetixImport(
+export function parseTrelloOrKanbanifyImport(
   request: TrelloImportRequest,
   fallbackWorkspaceId: string
 ): TrelloImportResult {
@@ -5427,12 +5427,12 @@ export function parseTrelloOrKinetixImport(
   const newBoardId = createDeterministicUuid();
   const nowIso = new Date().toISOString();
 
-  // Check if it is already a Kinetix Board backup format (has columns & cards arrays)
-  const isKinetixFormat =
-    request.format === "kinetix_json" ||
+  // Check if it is already a Kanbanify Board backup format (has columns & cards arrays)
+  const isKanbanifyFormat =
+    request.format === "kanbanify_json" ||
     (Array.isArray(rawPayload?.columns) && !Array.isArray(rawPayload?.lists));
 
-  if (isKinetixFormat && Array.isArray(rawPayload?.columns)) {
+  if (isKanbanifyFormat && Array.isArray(rawPayload?.columns)) {
     const colIdMap = new Map<string, string>();
     const labelIdMap = new Map<string, string>();
 

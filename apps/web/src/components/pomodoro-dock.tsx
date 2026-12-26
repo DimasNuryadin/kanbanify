@@ -15,7 +15,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { PomodoroMode, PomodoroModeEnum } from "@kinetix/contracts";
+import { PomodoroMode, PomodoroModeEnum } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 import { createDeterministicUuid } from "@/lib/mock-data";

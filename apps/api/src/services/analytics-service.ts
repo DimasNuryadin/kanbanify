@@ -14,7 +14,7 @@ import {
   type Priority,
   type PriorityMetric,
   type SprintHealthStatus,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { getRequiredSecret } from "../security.js";
 
 const DONE_TITLE_KEYWORDS = ["done", "completed", "selesai", "shipped", "published"];

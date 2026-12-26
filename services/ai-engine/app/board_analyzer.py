@@ -30,7 +30,7 @@ from app.contracts import (
     SprintHealthStatusEnum,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.board_analyzer")
+logger = logging.getLogger("kanbanify.ai_engine.board_analyzer")
 
 
 def map_score_to_health_status(score: float) -> SprintHealthStatusEnum:
@@ -361,7 +361,7 @@ def generate_actionable_recommendations(
 
     if len(recommendations) < 3:
         recommendations.append(
-            "Leverage Kinetix Butler automation rules to auto-assign reviewers and mark due dates complete when cards transition to Done."
+            "Leverage Kanbanify Butler automation rules to auto-assign reviewers and mark due dates complete when cards transition to Done."
         )
     if len(recommendations) < 3:
         recommendations.append(
@@ -539,7 +539,7 @@ async def _call_llm_analyze_board(
     deterministic_baseline = analyze_board_with_heuristics(request)
 
     system_prompt = (
-        "You are the Kinetix Principal Agile Intelligence Engine. "
+        "You are the Kanbanify Principal Agile Intelligence Engine. "
         "Given a Kanban/Scrum board title and real-time quantitative sprint metrics (`BoardAnalyticsSchema`), "
         "synthesize an executive sprint health & bottleneck report. "
         "You MUST specifically name bottlenecked columns (where `is_bottleneck` is true or `card_count > wip_limit`) "

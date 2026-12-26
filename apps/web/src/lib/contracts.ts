@@ -177,7 +177,7 @@ export const DEFAULT_BOARD_MEMBERS = [
   {
     id: "88888888-8888-4888-8888-888888888881",
     name: "Alex Rivera",
-    email: "alex@kinetix.dev",
+    email: "alex@kanbanify.dev",
     avatar_url: null,
     initials: "AR",
     color: "#3b82f6",
@@ -187,7 +187,7 @@ export const DEFAULT_BOARD_MEMBERS = [
   {
     id: "88888888-8888-4888-8888-888888888882",
     name: "Maya Lin",
-    email: "maya@kinetix.dev",
+    email: "maya@kanbanify.dev",
     avatar_url: null,
     initials: "ML",
     color: "#8b5cf6",
@@ -197,7 +197,7 @@ export const DEFAULT_BOARD_MEMBERS = [
   {
     id: "88888888-8888-4888-8888-888888888883",
     name: "Samir Patel",
-    email: "samir@kinetix.dev",
+    email: "samir@kanbanify.dev",
     avatar_url: null,
     initials: "SP",
     color: "#10b981",
@@ -207,7 +207,7 @@ export const DEFAULT_BOARD_MEMBERS = [
   {
     id: "88888888-8888-4888-8888-888888888884",
     name: "Elena Rostova",
-    email: "elena@kinetix.dev",
+    email: "elena@kanbanify.dev",
     avatar_url: null,
     initials: "ER",
     color: "#f59e0b",
@@ -218,8 +218,8 @@ export const DEFAULT_BOARD_MEMBERS = [
 
 export const DEFAULT_WORKSPACE = {
   id: "22222222-2222-4222-8222-222222222222",
-  name: "Kinetix Engineering",
-  slug: "kinetix-engineering",
+  name: "Kanbanify Engineering",
+  slug: "kanbanify-engineering",
   description: "Core workspace for high-velocity software engineering and releases",
   logo_color: "#6366f1",
   created_at: "2026-11-08T00:00:00.000Z",
@@ -1557,7 +1557,7 @@ export const AIAnalyticsReportSchema = z.object({
 });
 export type AIAnalyticsReport = z.infer<typeof AIAnalyticsReportSchema>;
 
-export const BoardImportFormatEnum = z.enum(["trello_json", "kinetix_json"]);
+export const BoardImportFormatEnum = z.enum(["trello_json", "kanbanify_json"]);
 export type BoardImportFormat = z.infer<typeof BoardImportFormatEnum>;
 
 export const TrelloImportRequestSchema = z.object({

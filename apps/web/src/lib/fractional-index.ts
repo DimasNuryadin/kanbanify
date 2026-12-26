@@ -1,4 +1,4 @@
-import { FractionalIndex } from "@kinetix/contracts";
+import { FractionalIndex } from "@kanbanify/contracts";
 
 const BASE62_DIGITS =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";

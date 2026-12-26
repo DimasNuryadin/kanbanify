@@ -1,1 +1,1 @@
-"""Test suite for Kinetix AI Engine Service."""
+"""Test suite for Kanbanify AI Engine Service."""

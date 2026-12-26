@@ -26,10 +26,10 @@
       "@/*": [
         "./src/*"
       ],
-      "@kinetix/contracts": [
+      "@kanbanify/contracts": [
         "./src/lib/contracts.ts"
       ],
-      "@kinetix/contracts/*": [
+      "@kanbanify/contracts/*": [
         "../../packages/contracts/*"
       ],
       "zod": [

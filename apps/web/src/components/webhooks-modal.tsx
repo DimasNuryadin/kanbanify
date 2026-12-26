@@ -32,7 +32,7 @@ import {
   WebhookEventTypeEnum,
   WebhookPlatform,
   WebhookPlatformEnum,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
 interface WebhooksModalProps {

@@ -18,7 +18,7 @@ import {
   Star,
   Zap,
 } from "lucide-react";
-import { BoardSummary, WorkspaceWithBoards } from "@kinetix/contracts";
+import { BoardSummary, WorkspaceWithBoards } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
 interface WorkspaceSidebarProps {

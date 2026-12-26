@@ -78,7 +78,7 @@ def test_health_check_returns_200_ok() -> None:
     data = response.json()
     assert data == {
         "status": "ok",
-        "service": "kinetix-ai-engine",
+        "service": "kanbanify-ai-engine",
         "version": "1.0.0",
     }
     validated = HealthCheckResponseSchema.model_validate(data)
@@ -1002,7 +1002,7 @@ def test_parse_automation_live_llm_orchestration_and_fallback(
 def _sample_board_analytics_payload() -> dict[str, object]:
     """Return canonical sample AIAnalyticsRequestSchema payload from docs/api-contract.md."""
     return {
-        "board_title": "Kinetix Platform Launch",
+        "board_title": "Kanbanify Platform Launch",
         "analytics": {
             "board_id": "11111111-1111-4111-8111-111111111111",
             "total_cards": 12,
@@ -1354,7 +1354,7 @@ def test_format_notification_missing_token_returns_401_standard_error() -> None:
     res = client.post(
         "/internal/v1/format-notification",
         json={
-            "board_title": "Kinetix Platform Launch",
+            "board_title": "Kanbanify Platform Launch",
             "recent_activities": [],
         },
     )
@@ -1369,7 +1369,7 @@ def test_format_notification_invalid_token_returns_401_standard_error() -> None:
         "/internal/v1/format-notification",
         headers={"X-Internal-Token": "invalid_token_123"},
         json={
-            "board_title": "Kinetix Platform Launch",
+            "board_title": "Kanbanify Platform Launch",
             "recent_activities": [],
         },
     )
@@ -1384,7 +1384,7 @@ def test_format_notification_empty_activities_returns_200_ok() -> None:
         "/internal/v1/format-notification",
         headers={"X-Internal-Token": DEFAULT_TOKEN},
         json={
-            "board_title": "Kinetix Platform Launch",
+            "board_title": "Kanbanify Platform Launch",
             "recent_activities": [],
         },
     )
@@ -1395,7 +1395,7 @@ def test_format_notification_empty_activities_returns_200_ok() -> None:
     _canonical_contracts.AISummaryNotificationResponseSchema.model_validate(body)
     parsed = AISummaryNotificationResponseSchema.model_validate(body)
 
-    assert "Kinetix Platform Launch" in parsed.summary_text
+    assert "Kanbanify Platform Launch" in parsed.summary_text
     assert "No recent activities" in parsed.summary_text
 
     # Slack Block Kit assertions
@@ -1403,7 +1403,7 @@ def test_format_notification_empty_activities_returns_200_ok() -> None:
     blocks = parsed.slack_block_kit_payload["blocks"]
     assert len(blocks) >= 3
     assert blocks[0]["type"] == "header"
-    assert "Kinetix Platform Launch" in blocks[0]["text"]["text"]
+    assert "Kanbanify Platform Launch" in blocks[0]["text"]["text"]
     assert blocks[1]["type"] == "section"
     assert blocks[-1]["type"] == "context"
     assert "Dispatched via" in blocks[-1]["elements"][0]["text"]
@@ -1412,7 +1412,7 @@ def test_format_notification_empty_activities_returns_200_ok() -> None:
     assert "embeds" in parsed.discord_embed_payload
     embeds = parsed.discord_embed_payload["embeds"]
     assert len(embeds) == 1
-    assert "Kinetix Platform Launch" in embeds[0]["title"]
+    assert "Kanbanify Platform Launch" in embeds[0]["title"]
     assert "footer" in embeds[0]
     assert embeds[0]["footer"]["text"] == "Kanbanify Webhook Dispatcher"
 
@@ -1481,7 +1481,7 @@ def test_format_notification_sample_activities_returns_200_ok() -> None:
             "id": "act-05",
             "board_id": "11111111-1111-4111-8111-111111111111",
             "card_id": "44444444-4444-4444-8444-444444444443",
-            "actor_name": "Kinetix Butler",
+            "actor_name": "Kanbanify Butler",
             "action_type": "AUTOMATION_TRIGGERED",
             "description": "🤖 Butler executed rule 'Auto-Complete & Tag Done Cards' on 'Fix WebSocket broadcast race condition'",
             "created_at": "2026-11-09T10:14:00.000Z",
@@ -1564,7 +1564,7 @@ def test_format_notification_sample_activities_returns_200_ok() -> None:
 def test_format_notification_with_api_contract_sample() -> None:
     """Verify endpoint handles the exact sample format from docs/api-contract.md (with details and omitted description)."""
     contract_sample_payload = {
-        "board_title": "Kinetix Platform Launch",
+        "board_title": "Kanbanify Platform Launch",
         "recent_activities": [
             {
                 "id": "act-01",
@@ -1605,7 +1605,7 @@ def test_format_notification_with_api_contract_sample() -> None:
     _canonical_contracts.AISummaryNotificationResponseSchema.model_validate(body)
     parsed = AISummaryNotificationResponseSchema.model_validate(body)
 
-    assert "Kinetix Platform Launch" in parsed.summary_text
+    assert "Kanbanify Platform Launch" in parsed.summary_text
     assert "1 card moved" in parsed.summary_text
     assert "1 automation executed" in parsed.summary_text
     assert "blocks" in parsed.slack_block_kit_payload
@@ -1615,7 +1615,7 @@ def test_format_notification_with_api_contract_sample() -> None:
 def test_format_notification_live_llm_orchestration_and_fallback() -> None:
     """Verify live LLM orchestration in JSON mode and graceful fallback when upstream LLM fails."""
     mock_llm_output = {
-        "summary_text": "🚀 Kanbanify Daily Digest for Kinetix Platform Launch: 1 card moved to Review, 1 Butler rule executed.",
+        "summary_text": "🚀 Kanbanify Daily Digest for Kanbanify Platform Launch: 1 card moved to Review, 1 Butler rule executed.",
         "slack_block_kit_payload": {
             "blocks": [
                 {
@@ -1636,7 +1636,7 @@ def test_format_notification_live_llm_orchestration_and_fallback() -> None:
             ]
         },
         "discord_embed_payload": {
-            "username": "Kinetix Bot",
+            "username": "Kanbanify Bot",
             "embeds": [
                 {
                     "title": "Custom LLM Discord Embed",
@@ -1663,7 +1663,7 @@ def test_format_notification_live_llm_orchestration_and_fallback() -> None:
     )
 
     request_payload = {
-        "board_title": "Kinetix Platform Launch",
+        "board_title": "Kanbanify Platform Launch",
         "recent_activities": [
             {
                 "id": "act-01",
@@ -1710,7 +1710,7 @@ def test_format_notification_live_llm_orchestration_and_fallback() -> None:
             )
             assert fallback_res.status_code == 200
             fallback_body = fallback_res.json()
-            assert "🚀 Kanbanify Daily Digest for Kinetix Platform Launch" in fallback_body["summary_text"]
+            assert "🚀 Kanbanify Daily Digest for Kanbanify Platform Launch" in fallback_body["summary_text"]
             assert "1 card moved" in fallback_body["summary_text"]
 
 
@@ -1782,7 +1782,7 @@ def test_audit_permissions_healthy_least_privilege_returns_200_low_risk() -> Non
             {
                 "id": "mem-01",
                 "name": "Alex Rivera",
-                "email": "alex@kinetix.dev",
+                "email": "alex@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "AR",
                 "color": "#3b82f6",
@@ -1792,7 +1792,7 @@ def test_audit_permissions_healthy_least_privilege_returns_200_low_risk() -> Non
             {
                 "id": "mem-02",
                 "name": "Sarah Chen",
-                "email": "sarah@kinetix.dev",
+                "email": "sarah@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "SC",
                 "color": "#10b981",
@@ -1802,7 +1802,7 @@ def test_audit_permissions_healthy_least_privilege_returns_200_low_risk() -> Non
             {
                 "id": "mem-03",
                 "name": "Marcus Vance",
-                "email": "marcus@kinetix.dev",
+                "email": "marcus@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "MV",
                 "color": "#f59e0b",
@@ -1812,7 +1812,7 @@ def test_audit_permissions_healthy_least_privilege_returns_200_low_risk() -> Non
             {
                 "id": "mem-04",
                 "name": "Elena Rostova",
-                "email": "elena@kinetix.dev",
+                "email": "elena@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "ER",
                 "color": "#8b5cf6",
@@ -1864,7 +1864,7 @@ def test_audit_permissions_excessive_admin_sprawl_violation() -> None:
             {
                 "id": "mem-01",
                 "name": "Alice Admin",
-                "email": "alice@kinetix.dev",
+                "email": "alice@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "AA",
                 "color": "#3b82f6",
@@ -1873,7 +1873,7 @@ def test_audit_permissions_excessive_admin_sprawl_violation() -> None:
             {
                 "id": "mem-02",
                 "name": "Bob Admin",
-                "email": "bob@kinetix.dev",
+                "email": "bob@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "BA",
                 "color": "#ef4444",
@@ -1882,7 +1882,7 @@ def test_audit_permissions_excessive_admin_sprawl_violation() -> None:
             {
                 "id": "mem-03",
                 "name": "Charlie Editor",
-                "email": "charlie@kinetix.dev",
+                "email": "charlie@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "CE",
                 "color": "#10b981",
@@ -1916,7 +1916,7 @@ def test_audit_permissions_unbounded_invite_link_violation() -> None:
             {
                 "id": "mem-01",
                 "name": "Solo Owner",
-                "email": "owner@kinetix.dev",
+                "email": "owner@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "SO",
                 "color": "#3b82f6",
@@ -1967,7 +1967,7 @@ def test_audit_permissions_public_read_with_sensitive_invite_links() -> None:
             {
                 "id": "mem-01",
                 "name": "Alex Rivera",
-                "email": "alex@kinetix.dev",
+                "email": "alex@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "AR",
                 "color": "#3b82f6",
@@ -2015,7 +2015,7 @@ def test_audit_permissions_compound_high_risk_scenario() -> None:
             {
                 "id": "mem-01",
                 "name": "Admin 1",
-                "email": "a1@kinetix.dev",
+                "email": "a1@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "A1",
                 "color": "#3b82f6",
@@ -2024,7 +2024,7 @@ def test_audit_permissions_compound_high_risk_scenario() -> None:
             {
                 "id": "mem-02",
                 "name": "Admin 2",
-                "email": "a2@kinetix.dev",
+                "email": "a2@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "A2",
                 "color": "#ef4444",
@@ -2080,13 +2080,13 @@ def test_audit_permissions_compound_high_risk_scenario() -> None:
 def test_audit_permissions_docs_contract_sample() -> None:
     """Verify docs/api-contract.md 8.4 exact sample matches specification."""
     payload = {
-        "board_title": "Kinetix Platform Launch",
+        "board_title": "Kanbanify Platform Launch",
         "visibility": "WORKSPACE",
         "members": [
             {
                 "id": "88888888-8888-4888-8888-888888888881",
                 "name": "Alex Rivera",
-                "email": "alex@kinetix.dev",
+                "email": "alex@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "AR",
                 "color": "#3b82f6",
@@ -2158,7 +2158,7 @@ def test_audit_permissions_live_llm_mode_and_error_fallback() -> None:
             {
                 "id": "mem-01",
                 "name": "Dev Lead",
-                "email": "lead@kinetix.dev",
+                "email": "lead@kanbanify.dev",
                 "avatar_url": None,
                 "initials": "DL",
                 "color": "#3b82f6",
@@ -2352,7 +2352,7 @@ def test_analyze_dependencies_complex_dependency_graph_with_top_blockers() -> No
     Blocker card sits on critical path, blocking 3 downstream tasks.
     """
     payload = {
-        "board_title": "Kinetix Core Platform",
+        "board_title": "Kanbanify Core Platform",
         "graph": {
             "board_id": "11111111-1111-4111-8111-111111111111",
             "nodes": [

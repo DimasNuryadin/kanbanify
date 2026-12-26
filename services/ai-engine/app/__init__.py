@@ -1,3 +1,3 @@
-"""Kinetix AI Engine Service Package."""
+"""Kanbanify AI Engine Service Package."""
 
 __version__ = "1.0.0"

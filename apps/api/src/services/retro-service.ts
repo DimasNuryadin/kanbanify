@@ -16,7 +16,7 @@ import {
   CreateCardRequestSchema,
   RetroItemSchema,
   VoteRetroItemResponseSchema,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { StorageRepository } from "../db/repository.js";
 import { BoardRealtimeHub } from "../ws/hub.js";
 import { AnalyticsService, isCardCompleted, isCardOverdue } from "./analytics-service.js";

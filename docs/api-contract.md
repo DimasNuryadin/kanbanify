@@ -55,8 +55,8 @@ Fetches all workspaces along with lightweight `BoardSummarySchema[]` for instant
 [
   {
     "id": "22222222-2222-4222-8222-222222222222",
-    "name": "Kinetix Engineering",
-    "slug": "kinetix-engineering",
+    "name": "Kanbanify Engineering",
+    "slug": "kanbanify-engineering",
     "description": "Core workspace for high-velocity software engineering and releases",
     "logo_color": "#6366f1",
     "created_at": "2026-11-08T00:00:00.000Z",
@@ -64,7 +64,7 @@ Fetches all workspaces along with lightweight `BoardSummarySchema[]` for instant
       {
         "id": "11111111-1111-4111-8111-111111111111",
         "workspace_id": "22222222-2222-4222-8222-222222222222",
-        "title": "Kinetix Platform Launch",
+        "title": "Kanbanify Platform Launch",
         "is_starred": true,
         "background": {
           "type": "gradient",
@@ -176,7 +176,7 @@ Returns curated board templates across Engineering, Marketing, Product, and Pers
   {
     "id": "11111111-1111-4111-8111-111111111111",
     "workspace_id": "22222222-2222-4222-8222-222222222222",
-    "title": "Kinetix Platform Launch",
+    "title": "Kanbanify Platform Launch",
     "description": "High-performance real-time Trello & AI workspace",
     "is_starred": true,
     "background": {
@@ -219,7 +219,7 @@ Returns board with `columns` and `cards` sorted lexicographically by `position`,
 {
   "id": "11111111-1111-4111-8111-111111111111",
   "workspace_id": "22222222-2222-4222-8222-222222222222",
-  "title": "Kinetix Platform Launch",
+  "title": "Kanbanify Platform Launch",
   "description": "Core roadmap and sprint execution board",
   "is_starred": true,
   "background": {
@@ -293,7 +293,7 @@ Update board `title`, `description`, `is_starred`, `background`, or manage board
 - **Request Body (`UpdateBoardRequestSchema`)**:
 ```json
 {
-  "title": "Kinetix v3 Workspace",
+  "title": "Kanbanify v3 Workspace",
   "is_starred": true,
   "background": {
     "type": "gradient",
@@ -721,7 +721,7 @@ Accepts `TrelloImportRequestSchema` containing either a raw Trello board JSON ex
     "cards": [
       {
         "id": "trello-card-1",
-        "name": "Migrate legacy Trello boards to Kinetix",
+        "name": "Migrate legacy Trello boards to Kanbanify",
         "desc": "Support full JSON lists, cards, labels, and checklists",
         "idList": "trello-list-1",
         "due": "2026-11-20T00:00:00.000Z",
@@ -737,7 +737,7 @@ Accepts `TrelloImportRequestSchema` containing either a raw Trello board JSON ex
         "name": "Migration Steps",
         "checkItems": [
           { "name": "Parse Trello lists and generate fractional positions", "state": "complete" },
-          { "name": "Map cards and checklists to Kinetix schema", "state": "incomplete" }
+          { "name": "Map cards and checklists to Kanbanify schema", "state": "incomplete" }
         ]
       }
     ]
@@ -772,13 +772,13 @@ Accepts `TrelloImportRequestSchema` containing either a raw Trello board JSON ex
 ```
 
 #### `GET /api/v1/boards/:boardId/export?format=csv|json` — Export Board as CSV or JSON
-Exports full board data either as downloadable CSV (`Card ID, Title, Column, Priority, Story Points, Labels, Members, Due Date, Due Complete, Checklist Progress, Blocked By, Created/Updated At`) or complete Kinetix/Trello-compatible JSON.
+Exports full board data either as downloadable CSV (`Card ID, Title, Column, Priority, Story Points, Labels, Members, Due Date, Due Complete, Checklist Progress, Blocked By, Created/Updated At`) or complete Kanbanify/Trello-compatible JSON.
 - **Query Parameter**: `format` (`"csv"` | `"json"`, default `"json"`).
 - **Response `200 OK` (`format=json` -> `BoardSchema`)**: Returns full `BoardSchema` JSON.
 - **Response `200 OK` (`format=csv` -> `BoardExportCsvResponseSchema`)**:
 ```json
 {
-  "filename": "kinetix-platform-launch-export.csv",
+  "filename": "kanbanify-platform-launch-export.csv",
   "content_type": "text/csv",
   "csv_data": "Card ID,Title,Column,Priority,Story Points,Labels,Members,Due Date,Due Complete,Checklist Progress,Blocked By,Updated At\n\"44444444-4444-4444-8444-444444444441\",\"Implement OAuth2 PKCE flow\",\"In Progress\",\"HIGH\",5,\"Ship Ready\",\"Alex Rivera\",\"2026-11-15T00:00:00.000Z\",false,\"2/3\",\"\",\"2026-11-09T09:00:00.000Z\""
 }
@@ -934,7 +934,7 @@ Whenever a card mutation endpoint is executed on `apps/api` (`PATCH /api/v1/card
 3. **Audit & Activity Trail**:
    - Increments rule's `execution_count` by 1 and updates `last_triggered_at = now()`.
    - Appends an `ActivitySchema` entry to the board with:
-     - `actor_name`: `"Kinetix Butler"`
+     - `actor_name`: `"Kanbanify Butler"`
      - `action_type`: `"AUTOMATION_TRIGGERED"`
      - `is_automated`: `true`
      - `description`: `"🤖 Butler executed rule '{rule.name}' on '{card.title}'"`
@@ -1212,7 +1212,7 @@ Analyzes real-time board metrics (`BoardAnalyticsSchema`) and generates an execu
 - **Request Body (`AIAnalyticsRequestSchema`)**:
 ```json
 {
-  "board_title": "Kinetix Platform Launch",
+  "board_title": "Kanbanify Platform Launch",
   "analytics": {
     "board_id": "11111111-1111-4111-8111-111111111111",
     "total_cards": 12,
@@ -1295,7 +1295,7 @@ Invoked by `apps/api` to generate rich, visually compelling notification payload
 - **Request Body (`AISummaryNotificationRequestSchema`)**:
 ```json
 {
-  "board_title": "Kinetix Platform Launch",
+  "board_title": "Kanbanify Platform Launch",
   "recent_activities": [
     {
       "id": "act-01",
@@ -1335,7 +1335,7 @@ Invoked by `apps/api` to generate rich, visually compelling notification payload
         "type": "header",
         "text": {
           "type": "plain_text",
-          "text": "📋 Kinetix Board Activity: Kinetix Platform Launch",
+          "text": "📋 Kanbanify Board Activity: Kanbanify Platform Launch",
           "emoji": true
         }
       },
@@ -1351,20 +1351,20 @@ Invoked by `apps/api` to generate rich, visually compelling notification payload
         "elements": [
           {
             "type": "mrkdwn",
-            "text": "⚡ Dispatched via Kinetix Webhook Dispatcher | 2026-11-09T10:15:00.000Z"
+            "text": "⚡ Dispatched via Kanbanify Webhook Dispatcher | 2026-11-09T10:15:00.000Z"
           }
         ]
       }
     ]
   },
   "discord_embed_payload": {
-    "username": "Kinetix Bot",
-    "avatar_url": "https://kinetix.internal/icons/bot-avatar.png",
+    "username": "Kanbanify Bot",
+    "avatar_url": "https://kanbanify.internal/icons/bot-avatar.png",
     "embeds": [
       {
-        "title": "📋 Board Update: Kinetix Platform Launch",
+        "title": "📋 Board Update: Kanbanify Platform Launch",
         "color": 65280,
-        "description": "Recent activity summary on board **Kinetix Platform Launch**:",
+        "description": "Recent activity summary on board **Kanbanify Platform Launch**:",
         "fields": [
           {
             "name": "Card Moved",
@@ -1378,7 +1378,7 @@ Invoked by `apps/api` to generate rich, visually compelling notification payload
           }
         ],
         "footer": {
-          "text": "Kinetix Webhook Dispatcher"
+          "text": "Kanbanify Webhook Dispatcher"
         },
         "timestamp": "2026-11-09T10:15:00.000Z"
       }
@@ -1408,14 +1408,14 @@ Invoked by `apps/api` to generate rich, visually compelling notification payload
    - For `platform = "CUSTOM"`: The standard `OutboundWebhookPayloadSchema` JSON payload is delivered.
 4. **HMAC Signature Generation**:
    - `apps/api` computes an HMAC-SHA256 signature of the serialized JSON payload using the webhook's secret key (or workspace signing key).
-   - The hex digest is attached in the `X-Kanbanify-Signature` / `X-Kinetix-Signature` HTTP header (`sha256=<hex_digest>`).
+   - The hex digest is attached in the `X-Kanbanify-Signature` / `X-Kanbanify-Signature` HTTP header (`sha256=<hex_digest>`).
 5. **HTTP Dispatch**:
    - Dispatched asynchronously with a 5-second connection/read timeout.
    - Headers included:
      - `Content-Type: application/json`
-     - `X-Kanbanify-Event: <EVENT_TYPE>` (along with backward-compatible `X-Kinetix-Event`)
-     - `X-Kinetix-Delivery-Id: <UUID>`
-     - `X-Kinetix-Signature: sha256=<HMAC_SHA256_HEX>`
+     - `X-Kanbanify-Event: <EVENT_TYPE>` (along with backward-compatible `X-Kanbanify-Event`)
+     - `X-Kanbanify-Delivery-Id: <UUID>`
+     - `X-Kanbanify-Signature: sha256=<HMAC_SHA256_HEX>`
      - `User-Agent: Kanbanify-Webhook-Dispatcher/1.0`
 6. **Error Handling**: Non-blocking; failures or non-2xx status codes are logged with error metrics without rolling back the board transaction.
 
@@ -1484,7 +1484,7 @@ Registers a new user account and returns an authenticated session.
 ```json
 {
   "name": "Jordan Lee",
-  "email": "jordan@kinetix.dev",
+  "email": "jordan@kanbanify.dev",
   "password": "Password123!"
 }
 ```
@@ -1495,7 +1495,7 @@ Registers a new user account and returns an authenticated session.
   "user": {
     "id": "88888888-8888-4888-8888-888888888885",
     "name": "Jordan Lee",
-    "email": "jordan@kinetix.dev",
+    "email": "jordan@kanbanify.dev",
     "avatar_url": null,
     "initials": "JL",
     "color": "#3b82f6",
@@ -1510,7 +1510,7 @@ Authenticates an existing user account or pre-seeded demo account.
 - **Request Body (`LoginRequestSchema`)**:
 ```json
 {
-  "email": "alex@kinetix.dev",
+  "email": "alex@kanbanify.dev",
   "password": "Password123!"
 }
 ```
@@ -1521,7 +1521,7 @@ Authenticates an existing user account or pre-seeded demo account.
   "user": {
     "id": "88888888-8888-4888-8888-888888888881",
     "name": "Alex Rivera",
-    "email": "alex@kinetix.dev",
+    "email": "alex@kanbanify.dev",
     "avatar_url": null,
     "initials": "AR",
     "color": "#3b82f6",
@@ -1537,7 +1537,7 @@ Authenticates an existing user account or pre-seeded demo account.
 {
   "id": "88888888-8888-4888-8888-888888888881",
   "name": "Alex Rivera",
-  "email": "alex@kinetix.dev",
+  "email": "alex@kanbanify.dev",
   "avatar_url": null,
   "initials": "AR",
   "color": "#3b82f6",
@@ -1553,7 +1553,7 @@ Returns pre-seeded demo accounts representing `ADMIN`, `EDITOR`, and `VIEWER` fo
   {
     "id": "88888888-8888-4888-8888-888888888881",
     "name": "Alex Rivera",
-    "email": "alex@kinetix.dev",
+    "email": "alex@kanbanify.dev",
     "avatar_url": null,
     "initials": "AR",
     "color": "#3b82f6",
@@ -1562,7 +1562,7 @@ Returns pre-seeded demo accounts representing `ADMIN`, `EDITOR`, and `VIEWER` fo
   {
     "id": "88888888-8888-4888-8888-888888888882",
     "name": "Maya Lin",
-    "email": "maya@kinetix.dev",
+    "email": "maya@kanbanify.dev",
     "avatar_url": null,
     "initials": "ML",
     "color": "#8b5cf6",
@@ -1571,7 +1571,7 @@ Returns pre-seeded demo accounts representing `ADMIN`, `EDITOR`, and `VIEWER` fo
   {
     "id": "88888888-8888-4888-8888-888888888884",
     "name": "Elena Rostova",
-    "email": "elena@kinetix.dev",
+    "email": "elena@kanbanify.dev",
     "avatar_url": null,
     "initials": "ER",
     "color": "#f59e0b",
@@ -1590,7 +1590,7 @@ Invites/adds a member directly to a board with a designated role.
 ```json
 {
   "name": "Marcus Vance",
-  "email": "marcus@kinetix.dev",
+  "email": "marcus@kanbanify.dev",
   "role": "EDITOR"
 }
 ```
@@ -1599,7 +1599,7 @@ Invites/adds a member directly to a board with a designated role.
 {
   "id": "88888888-8888-4888-8888-888888888886",
   "name": "Marcus Vance",
-  "email": "marcus@kinetix.dev",
+  "email": "marcus@kanbanify.dev",
   "avatar_url": null,
   "initials": "MV",
   "color": "#10b981",
@@ -1620,7 +1620,7 @@ Invites/adds a member directly to a board with a designated role.
 {
   "id": "88888888-8888-4888-8888-888888888882",
   "name": "Maya Lin",
-  "email": "maya@kinetix.dev",
+  "email": "maya@kanbanify.dev",
   "avatar_url": null,
   "initials": "ML",
   "color": "#8b5cf6",
@@ -1699,7 +1699,7 @@ Public link preview before redemption.
 ```json
 {
   "board_id": "11111111-1111-4111-8111-111111111111",
-  "board_title": "Kinetix Platform Launch",
+  "board_title": "Kanbanify Platform Launch",
   "inviter_name": "Alex Rivera",
   "granted_role": "EDITOR",
   "is_valid": true
@@ -1719,7 +1719,7 @@ Redeems a shareable invite link, adds user to `board.members` with `invite.role`
 ```json
 {
   "board_id": "11111111-1111-4111-8111-111111111111",
-  "board_title": "Kinetix Platform Launch",
+  "board_title": "Kanbanify Platform Launch",
   "granted_role": "EDITOR",
   "member": {
     "id": "88888888-8888-4888-8888-888888888887",
@@ -1762,13 +1762,13 @@ Protected by `X-Internal-Token`.
 - **Request Body (`AIPermissionAuditRequestSchema`)**:
 ```json
 {
-  "board_title": "Kinetix Platform Launch",
+  "board_title": "Kanbanify Platform Launch",
   "visibility": "WORKSPACE",
   "members": [
     {
       "id": "88888888-8888-4888-8888-888888888881",
       "name": "Alex Rivera",
-      "email": "alex@kinetix.dev",
+      "email": "alex@kanbanify.dev",
       "avatar_url": null,
       "initials": "AR",
       "color": "#3b82f6",

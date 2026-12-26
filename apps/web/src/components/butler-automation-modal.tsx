@@ -31,7 +31,7 @@ import {
   CreateAutomationRuleRequest,
   Priority,
   UpdateAutomationRuleRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 

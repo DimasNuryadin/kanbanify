@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import type { Attachment } from "@kinetix/contracts";
+import type { Attachment } from "@kanbanify/contracts";
 import { AppError } from "../errors.js";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB

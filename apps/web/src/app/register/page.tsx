@@ -19,7 +19,7 @@ import {
   Sun,
   User,
 } from "lucide-react";
-import { AuthUser, BoardRole } from "@kinetix/contracts";
+import { AuthUser, BoardRole } from "@kanbanify/contracts";
 import { hasValidAuthSession, useWorkspaceStore } from "@/store/workspace-store";
 import { apiClient } from "@/lib/api-client";
 

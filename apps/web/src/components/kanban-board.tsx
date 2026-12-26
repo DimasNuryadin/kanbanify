@@ -57,7 +57,7 @@ import {
   Priority,
   UpdateCardRequest,
   UpdateColumnRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { getCustomFieldOptionColor } from "./custom-fields-manager-modal";
 import {
   comparePositions,

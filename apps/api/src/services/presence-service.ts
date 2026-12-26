@@ -7,7 +7,7 @@ import {
   type PresenceMessage,
   type UserPresence,
   type UserPresenceStatus,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import type { BoardRealtimeHub, SocketLike } from "../ws/hub.js";
 
 export interface ClientEventPayload {

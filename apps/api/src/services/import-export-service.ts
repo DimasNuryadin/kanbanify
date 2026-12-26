@@ -22,7 +22,7 @@ import {
   type Priority,
   type TrelloImportRequest,
   type TrelloImportResult,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import {
   DEFAULT_BOARD_BACKGROUND,
   DEFAULT_CARD_COVER,
@@ -117,13 +117,13 @@ export class ImportExportService {
   }
 
   /**
-   * Imports either a Native Trello Export JSON or a Kinetix Board JSON,
+   * Imports either a Native Trello Export JSON or a Kanbanify Board JSON,
    * persists it into the target workspace, broadcasts BOARD_IMPORTED & BOARD_UPDATED,
    * and returns TrelloImportResultSchema.
    */
   public async importBoard(
     request: TrelloImportRequest,
-    actorId: string = "kinetix-api"
+    actorId: string = "kanbanify-api"
   ): Promise<TrelloImportResult> {
     const rawPayload = (request.payload ?? {}) as Record<string, any>;
     const workspaceId =
@@ -134,13 +134,13 @@ export class ImportExportService {
         ? request.workspace_id
         : DEFAULT_WORKSPACE_ID;
 
-    // Detect if payload is Kinetix Board JSON or Native Trello JSON
-    const isKinetixJson =
-      request.format === "kinetix_json" ||
+    // Detect if payload is Kanbanify Board JSON or Native Trello JSON
+    const isKanbanifyJson =
+      request.format === "kanbanify_json" ||
       (Array.isArray(rawPayload.columns) && !Array.isArray(rawPayload.lists));
 
-    const result = isKinetixJson
-      ? await this.importKinetixBoardJson(
+    const result = isKanbanifyJson
+      ? await this.importKanbanifyBoardJson(
           rawPayload,
           workspaceId,
           request.board_title_override
@@ -232,7 +232,7 @@ export class ImportExportService {
           email:
             typeof rawMem.email === "string" && rawMem.email.includes("@")
               ? rawMem.email
-              : `${safeEmailSlug}@kinetix.dev`,
+              : `${safeEmailSlug}@kanbanify.dev`,
           avatar_url:
             typeof rawMem.avatarUrl === "string" ? rawMem.avatarUrl : null,
           initials:
@@ -708,7 +708,7 @@ export class ImportExportService {
     };
   }
 
-  private async importKinetixBoardJson(
+  private async importKanbanifyBoardJson(
     payload: Record<string, any>,
     workspaceId: string,
     titleOverride?: string
@@ -721,7 +721,7 @@ export class ImportExportService {
         ? payload.title.trim()
         : typeof payload.name === "string" && payload.name.trim().length > 0
         ? payload.name.trim()
-        : "Imported Kinetix Board";
+        : "Imported Kanbanify Board";
 
     const boardTitle = (titleOverride?.trim() || rawTitle).slice(0, 150);
     const boardDescription =
@@ -877,7 +877,7 @@ export class ImportExportService {
         ? c.attachments.map((att: any) => ({
             id: randomUUID(),
             name: String(att?.name ?? "Attachment").slice(0, 255),
-            url: String(att?.url ?? "https://kinetix.dev"),
+            url: String(att?.url ?? "https://kanbanify.dev"),
             type:
               att?.type === "image" || att?.type === "file"
                 ? att.type
@@ -961,7 +961,7 @@ export class ImportExportService {
           card_id: null,
           actor_name: "Alex Rivera",
           action_type: "CARD_CREATED",
-          description: `imported Kinetix board "${boardTitle}"`,
+          description: `imported Kanbanify board "${boardTitle}"`,
           created_at: now,
           is_automated: false,
         },

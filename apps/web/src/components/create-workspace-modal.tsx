@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Check, Sparkles, X } from "lucide-react";
-import { CreateWorkspaceRequest } from "@kinetix/contracts";
+import { CreateWorkspaceRequest } from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
 const WORKSPACE_COLORS = [

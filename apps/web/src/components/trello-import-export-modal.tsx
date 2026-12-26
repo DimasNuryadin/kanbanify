@@ -21,7 +21,7 @@ import {
   BoardImportFormat,
   TrelloImportRequest,
   TrelloImportResult,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import {
   generateBoardCsvExport,
@@ -48,7 +48,7 @@ function analyzeImportPayload(
 ): DetectedPayloadSummary | null {
   if (!raw || typeof raw !== "object") return null;
 
-  // Detect Kinetix JSON backup vs Trello JSON export
+  // Detect Kanbanify JSON backup vs Trello JSON export
   if (Array.isArray(raw.columns) && !Array.isArray(raw.lists)) {
     const cols = raw.columns as any[];
     const cards = Array.isArray(raw.cards) ? (raw.cards as any[]) : [];
@@ -62,7 +62,7 @@ function analyzeImportPayload(
         raw.title || raw.name || "Imported Kanbanify Board"
       ).slice(0, 150),
       description: String(raw.description || raw.desc || ""),
-      format: "kinetix_json",
+      format: "kanbanify_json",
       listsCount: cols.length,
       cardsCount: cards.length,
       checklistsCount,

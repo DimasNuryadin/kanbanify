@@ -22,7 +22,7 @@ import {
   UpdateWebhookRequest,
   WebhookConfig,
   WorkspaceWithBoards,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { apiClient } from "@/lib/api-client";
 import {
   createDeterministicUuid,
@@ -70,7 +70,7 @@ import { AuthModal } from "./auth-modal";
 import { ShareBoardModal } from "./share-board-modal";
 import { InviteBanner } from "./invite-banner";
 
-export function KinetixWorkspace() {
+export function KanbanifyWorkspace() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const urlBoardId = searchParams?.get("boardId");

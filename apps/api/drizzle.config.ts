@@ -7,6 +7,6 @@ export default defineConfig({
   dbCredentials: {
     url:
       process.env.DATABASE_URL ??
-      "postgresql://kinetix:kinetix_secret@localhost:5432/kinetix_db",
+      "postgresql://kanbanify:kanbanify_secret@localhost:5432/kanbanify_db",
   },
 });

@@ -7,7 +7,7 @@ import {
   type AICriticalPathResponse,
   BoardDependencyGraphSchema,
   AICriticalPathResponseSchema,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { StorageRepository } from "../db/repository.js";
 import { BoardRealtimeHub } from "../ws/hub.js";
 import { AppError } from "../errors.js";
@@ -257,7 +257,7 @@ export class DependencyGraphService {
     cardId: string,
     blockerCardId: string,
     actorName = "Alex Rivera",
-    actorId = "kinetix-api"
+    actorId = "kanbanify-api"
   ): Promise<AddCardDependencyResponse> {
     if (cardId === blockerCardId) {
       throw new AppError(
@@ -390,7 +390,7 @@ export class DependencyGraphService {
     cardId: string,
     blockerCardId: string,
     actorName = "Alex Rivera",
-    actorId = "kinetix-api"
+    actorId = "kanbanify-api"
   ): Promise<AddCardDependencyResponse> {
     const card = await this.repository.getCardById(cardId);
     if (!card) {

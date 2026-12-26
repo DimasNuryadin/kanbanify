@@ -5,7 +5,7 @@ import {
   type CustomFieldOption,
   type CreateCustomFieldDefinitionRequest,
   type UpdateCustomFieldDefinitionRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { StorageRepository } from "../db/repository.js";
 import { BoardRealtimeHub } from "../ws/hub.js";
 import { AppError } from "../errors.js";
@@ -35,7 +35,7 @@ export class CustomFieldsService {
   public async createCustomField(
     boardId: string,
     input: CreateCustomFieldDefinitionRequest,
-    actorId = "kinetix-api"
+    actorId = "kanbanify-api"
   ): Promise<CustomFieldDefinition> {
     const board = await this.repository.getBoardById(boardId);
     if (!board) {
@@ -88,7 +88,7 @@ export class CustomFieldsService {
   public async updateCustomField(
     fieldId: string,
     input: UpdateCustomFieldDefinitionRequest,
-    actorId = "kinetix-api"
+    actorId = "kanbanify-api"
   ): Promise<CustomFieldDefinition> {
     const updatePayload: Partial<CustomFieldDefinition> = {};
 
@@ -126,7 +126,7 @@ export class CustomFieldsService {
 
   public async deleteCustomField(
     fieldId: string,
-    actorId = "kinetix-api"
+    actorId = "kanbanify-api"
   ): Promise<{ id: string; deleted: true }> {
     const res = await this.repository.deleteCustomField(fieldId);
 
@@ -145,7 +145,7 @@ export class CustomFieldsService {
     fieldId: string,
     value: string | number | boolean | null,
     actorName = "Alex Rivera",
-    actorId = "kinetix-api"
+    actorId = "kanbanify-api"
   ): Promise<Card> {
     const card = await this.repository.getCardById(cardId);
     if (!card) {

@@ -27,7 +27,7 @@ from app.contracts import (
     PriorityEnum,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.critical_path_analyzer")
+logger = logging.getLogger("kanbanify.ai_engine.critical_path_analyzer")
 
 
 def analyze_critical_path_with_heuristics(
@@ -368,7 +368,7 @@ async def _call_llm_analyze_critical_path(
     deterministic_baseline = analyze_critical_path_with_heuristics(request)
 
     system_prompt = (
-        "You are the Kinetix Principal AI Operations Research & Agile Graph Engineer. "
+        "You are the Kanbanify Principal AI Operations Research & Agile Graph Engineer. "
         "Given a Kanban board title and a dependency graph (`BoardDependencyGraphSchema`), "
         "analyze the critical path, identify bottleneck blocker cards, and formulate concrete unblocking strategies.\n\n"
         "Requirements:\n"

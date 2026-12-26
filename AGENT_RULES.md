@@ -1,4 +1,4 @@
-# KINETIX — MANDATORY AGENT ISOLATION & WORKTREE RULES
+# KANBANIFY — MANDATORY AGENT ISOLATION & WORKTREE RULES
 
 > **CRITICAL:** Every Orca parallel agent operating in Gate 2 and beyond MUST strictly obey these isolation boundaries, contract locks, and self-test requirements.
 
@@ -52,7 +52,7 @@ Before any agent finishes its worktree task, it MUST execute and pass all checks
 1. **Git Boundary Audit**:
    - Run `git status` and `git diff --name-only` to verify that **100% of modified/untracked files reside strictly inside your assigned directory jail** and no read-only foundation files (`packages/contracts/`, `docs/`, `.env.example`, `AGENT_RULES.md`) were modified.
 2. **Type & Schema Verification**:
-   - **`apps/web` & `apps/api`**: Run `tsc --noEmit` (or `npm run typecheck`) and ensure all payloads import and validate against `@kinetix/contracts` (`../../packages/contracts/index.ts`).
+   - **`apps/web` & `apps/api`**: Run `tsc --noEmit` (or `npm run typecheck`) and ensure all payloads import and validate against `@kanbanify/contracts` (`../../packages/contracts/index.ts`).
    - **`services/ai-engine`**: Verify syntax and Pydantic v2 validation against `packages/contracts/schemas.py`.
 3. **Runtime & Endpoint Smoke Test**:
    - **`apps/api`**: Boot server on port `8000`, verify `GET http://localhost:8000/health` returns `200 OK` (`{"status": "ok", "service": "api", "version": "1.0.0"}`), and verify error responses match `StandardErrorSchema`.

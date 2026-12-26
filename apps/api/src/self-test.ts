@@ -37,11 +37,11 @@ import {
   WorkspaceWithBoardsSchema,
   WSMessageSchema,
   type WSMessage,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { buildApp } from "./app.js";
 
 async function runSelfTest(): Promise<void> {
-  console.info("=== Kinetix API Phase 3 (Multi-Board Workspace & Runtime Butler) Self-Test Suite ===");
+  console.info("=== Kanbanify API Phase 3 (Multi-Board Workspace & Runtime Butler) Self-Test Suite ===");
   const { app, hub, presenceService } = await buildApp({ logger: false });
 
   try {
@@ -53,7 +53,7 @@ async function runSelfTest(): Promise<void> {
     assert.equal(healthRes.statusCode, 200, "GET /health must return 200");
     const healthBody = HealthCheckResponseSchema.parse(healthRes.json());
     assert.equal(healthBody.status, "ok");
-    assert.equal(healthBody.service, "kinetix-api");
+    assert.equal(healthBody.service, "kanbanify-api");
     assert.equal(healthBody.version, "1.0.0");
     console.info("[PASS] 1. GET /health -> 200 OK", healthBody);
 
@@ -506,9 +506,9 @@ async function runSelfTest(): Promise<void> {
     assert.equal(workspacesRes.statusCode, 200);
     const workspaces = z.array(WorkspaceWithBoardsSchema).parse(workspacesRes.json());
     assert.ok(workspaces.length >= 1, "Default workspace must be present");
-    const defaultWs = workspaces.find((w) => w.slug === "kinetix-engineering") ?? workspaces[0]!;
+    const defaultWs = workspaces.find((w) => w.slug === "kanbanify-engineering") ?? workspaces[0]!;
     assert.ok(defaultWs.boards.length >= 3, "Default workspace must have 3 rich pre-seeded boards for multi-board sidebar");
-    assert.ok(defaultWs.boards.some((b) => b.title === "Kinetix Platform Launch"));
+    assert.ok(defaultWs.boards.some((b) => b.title === "Kanbanify Platform Launch"));
     assert.ok(defaultWs.boards.some((b) => b.title === "Mobile App Redesign & Growth"));
     assert.ok(defaultWs.boards.some((b) => b.title === "Core Infrastructure & Reliability"));
     console.info(
@@ -929,7 +929,7 @@ async function runSelfTest(): Promise<void> {
           cards: [
             {
               id: "trello-card-1",
-              name: "Migrate legacy Trello boards to Kinetix",
+              name: "Migrate legacy Trello boards to Kanbanify",
               desc: "Support full JSON lists, cards, labels, and checklists",
               idList: "trello-list-1",
               pos: 16384,
@@ -962,7 +962,7 @@ async function runSelfTest(): Promise<void> {
                   pos: 10,
                 },
                 {
-                  name: "Map cards and checklists to Kinetix schema",
+                  name: "Map cards and checklists to Kanbanify schema",
                   state: "incomplete",
                   pos: 20,
                 },
@@ -1014,7 +1014,7 @@ async function runSelfTest(): Promise<void> {
       "CSV header row must match specification"
     );
     assert.ok(
-      exportedCsv.csv_data.includes("Migrate legacy Trello boards to Kinetix"),
+      exportedCsv.csv_data.includes("Migrate legacy Trello boards to Kanbanify"),
       "CSV data must include imported card title"
     );
     assert.ok(
@@ -1348,14 +1348,14 @@ async function runSelfTest(): Promise<void> {
       url: "/api/v1/auth/register",
       payload: {
         name: "Jordan Lee",
-        email: "jordan@kinetix.dev",
+        email: "jordan@kanbanify.dev",
         password: "Password123!",
       },
     });
     assert.equal(registerRes.statusCode, 201, "POST /api/v1/auth/register must return 201");
     const registerSession = AuthSessionResponseSchema.parse(registerRes.json());
     assert.equal(registerSession.user.name, "Jordan Lee");
-    assert.equal(registerSession.user.email, "jordan@kinetix.dev");
+    assert.equal(registerSession.user.email, "jordan@kanbanify.dev");
     assert.equal(registerSession.user.default_role, "EDITOR");
     assert.ok(registerSession.token.length > 20);
     console.info("[PASS] 25b. POST /api/v1/auth/register -> 201 Created AuthSessionResponse");
@@ -1365,13 +1365,13 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: "/api/v1/auth/login",
       payload: {
-        email: "jordan@kinetix.dev",
+        email: "jordan@kanbanify.dev",
         password: "Password123!",
       },
     });
     assert.equal(loginRes.statusCode, 200, "POST /api/v1/auth/login must return 200");
     const loginSession = AuthSessionResponseSchema.parse(loginRes.json());
-    assert.equal(loginSession.user.email, "jordan@kinetix.dev");
+    assert.equal(loginSession.user.email, "jordan@kanbanify.dev");
     console.info("[PASS] 25c. POST /api/v1/auth/login -> 200 OK");
 
     // Instant demo login
@@ -1379,7 +1379,7 @@ async function runSelfTest(): Promise<void> {
       method: "POST",
       url: "/api/v1/auth/login",
       payload: {
-        email: "alex@kinetix.dev",
+        email: "alex@kanbanify.dev",
         password: "",
       },
     });
@@ -1398,7 +1398,7 @@ async function runSelfTest(): Promise<void> {
     });
     assert.equal(meBearerRes.statusCode, 200);
     const meEditor = AuthUserSchema.parse(meBearerRes.json());
-    assert.equal(meEditor.email, "maya@kinetix.dev");
+    assert.equal(meEditor.email, "maya@kanbanify.dev");
     assert.equal(meEditor.default_role, "EDITOR");
 
     // Unauthenticated /api/v1/auth/me must return 401 UNAUTHORIZED
@@ -1538,7 +1538,7 @@ async function runSelfTest(): Promise<void> {
       },
       payload: {
         name: "Unauthorized Member",
-        email: "unauth@kinetix.dev",
+        email: "unauth@kanbanify.dev",
         role: "EDITOR",
       },
     });
@@ -1557,14 +1557,14 @@ async function runSelfTest(): Promise<void> {
       },
       payload: {
         name: "Marcus Vance",
-        email: "marcus@kinetix.dev",
+        email: "marcus@kanbanify.dev",
         role: "EDITOR",
       },
     });
     assert.equal(addMemberRes.statusCode, 201);
     const addedMember = MemberSchema.parse(addMemberRes.json());
     assert.equal(addedMember.name, "Marcus Vance");
-    assert.equal(addedMember.email, "marcus@kinetix.dev");
+    assert.equal(addedMember.email, "marcus@kanbanify.dev");
     assert.equal(addedMember.role, "EDITOR");
 
     // ADMIN updates member role to VIEWER
@@ -2440,7 +2440,7 @@ async function runSelfTest(): Promise<void> {
     console.info(`[PASS] 27g. Phase 8 WebSocket broadcast events verified: TIMER_UPDATED, RETRO_ITEM_CREATED/UPDATED/DELETED`);
 
     console.info(
-      "=== ALL KINETIX API PHASE 8 GATE 2 SELF-TESTS PASSED ==="
+      "=== ALL KANBANIFY API PHASE 8 GATE 2 SELF-TESTS PASSED ==="
     );
   } finally {
     await app.close();

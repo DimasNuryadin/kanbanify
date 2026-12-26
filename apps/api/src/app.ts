@@ -95,7 +95,7 @@ import {
   type Priority,
   type Subtask,
   type UserPresence,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { StorageRepository } from "./db/repository.js";
 import { BoardRealtimeHub } from "./ws/hub.js";
 import { AutomationEngine } from "./services/automation-engine.js";
@@ -345,7 +345,7 @@ export async function buildApp(
     if (typeof raw === "string" && raw.trim().length > 0) {
       return raw.trim();
     }
-    return "kinetix-api";
+    return "kanbanify-api";
   }
 
   // ==========================================================================
@@ -354,7 +354,7 @@ export async function buildApp(
   app.get("/health", async (_req, reply) => {
     const response = HealthCheckResponseSchema.parse({
       status: "ok",
-      service: process.env.SERVICE_NAME ?? "kinetix-api",
+      service: process.env.SERVICE_NAME ?? "kanbanify-api",
       version: "1.0.0",
     });
     return reply.status(200).send(response);
@@ -964,8 +964,8 @@ export async function buildApp(
                 ? rawBody.board_title_override
                 : undefined,
             format:
-              rawBody.format === "kinetix_json"
-                ? ("kinetix_json" as const)
+              rawBody.format === "kanbanify_json"
+                ? ("kanbanify_json" as const)
                 : ("trello_json" as const),
             payload: rawBody,
           };
@@ -1471,7 +1471,7 @@ export async function buildApp(
           void webhookDispatcher.dispatchBoardEvent(boardId, {
             event: "AUTOMATION_TRIGGERED",
             board_id: boardId,
-            actor: { id: "butler", name: "Kinetix Butler" },
+            actor: { id: "butler", name: "Kanbanify Butler" },
             data: {
               rule_id: exec.rule.id,
               rule_name: exec.rule.name,
@@ -1564,7 +1564,7 @@ export async function buildApp(
           void webhookDispatcher.dispatchBoardEvent(existing.board_id, {
             event: "AUTOMATION_TRIGGERED",
             board_id: existing.board_id,
-            actor: { id: "butler", name: "Kinetix Butler" },
+            actor: { id: "butler", name: "Kanbanify Butler" },
             data: {
               rule_id: exec.rule.id,
               rule_name: exec.rule.name,
@@ -1634,7 +1634,7 @@ export async function buildApp(
           void webhookDispatcher.dispatchBoardEvent(card.board_id, {
             event: "AUTOMATION_TRIGGERED",
             board_id: card.board_id,
-            actor: { id: "butler", name: "Kinetix Butler" },
+            actor: { id: "butler", name: "Kanbanify Butler" },
             data: {
               rule_id: exec.rule.id,
               rule_name: exec.rule.name,
@@ -2065,7 +2065,7 @@ export async function buildApp(
             existingCard.description.trim()
               ? ` — ${existingCard.description.trim()}`
               : ""
-          }.\n\n## Acceptance Criteria\n- Implementation satisfies shared @kinetix/contracts schemas\n- Automated regression and integration checks pass\n\n## Technical Notes\n- Preserve lexicographical fractional indexing (a0, a1, a0V).`;
+          }.\n\n## Acceptance Criteria\n- Implementation satisfies shared @kanbanify/contracts schemas\n- Automated regression and integration checks pass\n\n## Technical Notes\n- Preserve lexicographical fractional indexing (a0, a1, a0V).`;
         }
 
         if (board) {
@@ -2100,7 +2100,7 @@ export async function buildApp(
             : {}),
         },
         {
-          actorName: "Kinetix AI",
+          actorName: "Kanbanify AI",
           activityActionType: "CHECKLIST_COMPLETED",
           activityDescription: `decomposed ${existingCard.title} into ${generatedChecklists.length} checklist(s)`,
         }

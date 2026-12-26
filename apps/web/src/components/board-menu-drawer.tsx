@@ -18,7 +18,7 @@ import {
   LabelColor,
   LabelColorEnum,
   UpdateBoardRequest,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import {
   CURATED_BOARD_BACKGROUNDS,

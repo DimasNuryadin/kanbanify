@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Kinetix Core API & Internal AI Engine Contract
+  title: Kanbanify Core API & Internal AI Engine Contract
   version: 8.0.0
   description: >
     Physical REST, WebSocket & AI Service OpenAPI 3.1 specification for the Kanbanify
@@ -1169,7 +1169,7 @@ paths:
 
   /api/v1/boards/import:
     post:
-      summary: Import a board from raw Trello JSON export or Kinetix JSON format
+      summary: Import a board from raw Trello JSON export or Kanbanify JSON format
       operationId: importBoard
       requestBody:
         required: true
@@ -1193,7 +1193,7 @@ paths:
 
   /api/v1/boards/{boardId}/export:
     get:
-      summary: Export full board data as CSV or complete Kinetix/Trello-compatible JSON
+      summary: Export full board data as CSV or complete Kanbanify/Trello-compatible JSON
       operationId: exportBoard
       parameters:
         - name: boardId
@@ -3731,7 +3731,7 @@ components:
 
     BoardImportFormatEnum:
       type: string
-      enum: [trello_json, kinetix_json]
+      enum: [trello_json, kanbanify_json]
 
     BurndownDataPoint:
       type: object

@@ -10,7 +10,7 @@ import type {
   Card,
   Checklist,
   Comment,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import type { StorageRepository } from "../db/repository.js";
 import type { BoardRealtimeHub } from "../ws/hub.js";
 

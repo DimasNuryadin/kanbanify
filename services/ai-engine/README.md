@@ -1,4 +1,4 @@
-# Kinetix Internal AI Engine (`services/ai-engine`)
+# Kanbanify Internal AI Engine (`services/ai-engine`)
 
 Stateless FastAPI microservice bound to port `8001` (`AI_ENGINE_PORT=8001`) providing:
 - `GET /health`

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { AuthUser, Board, BoardRole } from "@kinetix/contracts";
+import type { AuthUser, Board, BoardRole } from "@kanbanify/contracts";
 import type { AuthService } from "./auth-service.js";
 import type { StorageRepository } from "../db/repository.js";
 

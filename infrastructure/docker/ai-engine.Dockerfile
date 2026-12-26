@@ -1,5 +1,5 @@
 # ==============================================================================
-# Kinetix Internal AI Engine Dockerfile (Python 3.11 FastAPI — Port 8001)
+# Kanbanify Internal AI Engine Dockerfile (Python 3.11 FastAPI — Port 8001)
 # Build Context: Monorepo Root (.)
 # ==============================================================================
 FROM python:3.11-slim

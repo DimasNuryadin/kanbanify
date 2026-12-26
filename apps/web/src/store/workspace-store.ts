@@ -23,7 +23,7 @@ import {
   ActiveCardTimer,
   CardTimeTrackingSummary,
   RetroItem,
-} from "@kinetix/contracts";
+} from "@kanbanify/contracts";
 import {
   INITIAL_SEED_BOARD,
   INITIAL_SEED_BOARDS,
@@ -51,7 +51,7 @@ export const DEMO_USERS: AuthUser[] = [
   {
     id: "88888888-8888-4888-8888-888888888881",
     name: "Alex Rivera",
-    email: "alex@kinetix.dev",
+    email: "alex@kanbanify.dev",
     avatar_url: null,
     initials: "AR",
     color: "#6366f1",
@@ -60,7 +60,7 @@ export const DEMO_USERS: AuthUser[] = [
   {
     id: "88888888-8888-4888-8888-888888888882",
     name: "Maya Lin",
-    email: "maya@kinetix.dev",
+    email: "maya@kanbanify.dev",
     avatar_url: null,
     initials: "ML",
     color: "#10b981",
@@ -69,7 +69,7 @@ export const DEMO_USERS: AuthUser[] = [
   {
     id: "88888888-8888-4888-8888-888888888884",
     name: "Elena Rostova",
-    email: "elena@kinetix.dev",
+    email: "elena@kanbanify.dev",
     avatar_url: null,
     initials: "ER",
     color: "#f59e0b",

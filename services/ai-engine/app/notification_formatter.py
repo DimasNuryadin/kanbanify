@@ -28,7 +28,7 @@ from app.contracts import (
     AISummaryNotificationResponseSchema,
 )
 
-logger = logging.getLogger("kinetix.ai_engine.notification_formatter")
+logger = logging.getLogger("kanbanify.ai_engine.notification_formatter")
 
 
 def count_activities(activities: list[ActivitySchema]) -> dict[str, int]:
@@ -422,7 +422,7 @@ def build_discord_embed_payload(
 
     return {
         "username": "Kanbanify Bot",
-        "avatar_url": "https://kinetix.internal/icons/bot-avatar.png",
+        "avatar_url": "https://kanbanify.internal/icons/bot-avatar.png",
         "embeds": [embed],
     }
 

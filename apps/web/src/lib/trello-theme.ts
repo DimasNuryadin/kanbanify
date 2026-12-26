@@ -1,4 +1,4 @@
-import { BoardBackground, LabelColor } from "@kinetix/contracts";
+import { BoardBackground, LabelColor } from "@kanbanify/contracts";
 
 export interface CuratedBackgroundOption {
   id: string;

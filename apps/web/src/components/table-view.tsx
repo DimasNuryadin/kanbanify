@@ -8,7 +8,7 @@ import {
   CheckSquare,
   Sparkles,
 } from "lucide-react";
-import { Card, Priority } from "@kinetix/contracts";
+import { Card, Priority } from "@kanbanify/contracts";
 import { PRIORITY_STYLES } from "./kanban-board";
 import { getCustomFieldOptionColor } from "./custom-fields-manager-modal";
 import { useWorkspaceStore } from "@/store/workspace-store";
