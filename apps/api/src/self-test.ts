@@ -539,13 +539,16 @@ async function runSelfTest(): Promise<void> {
     });
     assert.equal(templatesRes.statusCode, 200);
     const templates = z.array(BoardTemplateSchema).parse(templatesRes.json());
-    assert.equal(templates.length, 4, "Must return 4 curated board templates");
+    assert.ok(templates.length >= 4, "Must return curated board templates");
+    const blankTpl = templates.find((t) => t.id === "blank");
+    assert.ok(blankTpl, "Must include blank starter template");
+    assert.deepEqual(blankTpl.default_columns, ["To Do", "In Progress", "Done"]);
     const templateCategories = templates.map((t) => t.category);
     assert.ok(templateCategories.includes("ENGINEERING"));
     assert.ok(templateCategories.includes("MARKETING"));
     assert.ok(templateCategories.includes("PRODUCT"));
     assert.ok(templateCategories.includes("PERSONAL"));
-    console.info("[PASS] 11. GET /api/v1/board-templates -> 4 rich curated templates verified");
+    console.info(`[PASS] 11. GET /api/v1/board-templates -> ${templates.length} templates verified (incl. blank 3-list)`);
 
     // 12. Create Board from Template (POST /api/v1/boards with template_id)
     const templateBoardRes = await app.inject({

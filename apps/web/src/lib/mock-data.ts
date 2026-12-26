@@ -2,6 +2,8 @@ import {
   Activity,
   AIAnalyticsReport,
   AIAnalyticsReportSchema,
+  AIDecomposeProposal,
+  AIDecomposeProposalSchema,
   AIParseAutomationResponse,
   AIPermissionAuditResponse,
   AISummaryNotificationResponse,
@@ -3661,6 +3663,27 @@ export class MockApiService {
       return { id: commentId, deleted: true };
     }
     return { id: commentId, deleted: true };
+  }
+
+  async previewAiDecomposeCard(cardId: string): Promise<AIDecomposeProposal> {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    this.loadState();
+    for (const board of this.boards.values()) {
+      const existing = board.cards.find((c) => c.id === cardId);
+      if (!existing) continue;
+      const aiResult = synthesizeAICardEnrichment(existing, board);
+      return AIDecomposeProposalSchema.parse({
+        card_id: cardId,
+        proposed_checklists: aiResult.checklists,
+        proposed_subtasks: aiResult.subtasks,
+        proposed_description: aiResult.description,
+        proposed_story_points: aiResult.story_points,
+        proposed_priority: aiResult.priority,
+        proposed_label_ids: aiResult.label_ids,
+        generation_source: "heuristic_fallback",
+      });
+    }
+    throw new Error(`Card ${cardId} not found`);
   }
 
   async aiDecomposeCard(cardId: string): Promise<Card> {

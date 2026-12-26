@@ -155,11 +155,11 @@ export function TableView({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
+      <div className="overflow-x-auto max-h-[75vh]">
+        <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-zinc-50/95 backdrop-blur-sm dark:bg-zinc-950/95">
             <tr className="border-b border-zinc-200/80 bg-zinc-50/90 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:border-zinc-800/80 dark:bg-zinc-950/60 dark:text-zinc-400">
-              <th className="px-4 py-3">
+              <th className="sticky left-0 z-20 min-w-[220px] bg-zinc-50 px-4 py-3 dark:bg-zinc-950">
                 <button
                   type="button"
                   onClick={() => toggleSort("title")}

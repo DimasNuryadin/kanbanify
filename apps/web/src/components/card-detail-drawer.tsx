@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity as ActivityIcon,
   AlertOctagon,
@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  AIDecomposeProposal,
   Attachment,
   Card,
   Checklist,
@@ -79,6 +80,7 @@ interface CardDetailDrawerProps {
     payload: CreateCommentRequest
   ) => Promise<void>;
   onDeleteComment: (cardId: string, commentId: string) => Promise<void>;
+  onPreviewAiDecompose: (cardId: string) => Promise<AIDecomposeProposal>;
   onAiDecompose: (cardId: string) => Promise<void>;
   onUpdateBoard: (payload: UpdateBoardRequest) => Promise<void>;
 }
@@ -148,6 +150,7 @@ export function CardDetailDrawer({
   onDeleteCard,
   onAddComment,
   onDeleteComment,
+  onPreviewAiDecompose,
   onAiDecompose,
   onUpdateBoard,
 }: CardDetailDrawerProps) {
@@ -195,6 +198,27 @@ export function CardDetailDrawer({
 
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
   const [isDecomposing, setIsDecomposing] = useState(false);
+  const [aiProposal, setAiProposal] = useState<AIDecomposeProposal | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSelections, setAiSelections] = useState({
+    checklists: true,
+    description: false,
+    storyPoints: false,
+    priority: false,
+    labels: false,
+  });
+  const [aiUndoSnapshot, setAiUndoSnapshot] = useState<{
+    checklists: Checklist[];
+    subtasks: Card["subtasks"];
+    description: string;
+    story_points: number;
+    priority: Priority;
+    label_ids: string[];
+    tags: string[];
+  } | null>(null);
+  const [isApplyingAi, setIsApplyingAi] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   // Title & Description editing states
   const [titleDraft, setTitleDraft] = useState("");
@@ -224,6 +248,7 @@ export function CardDetailDrawer({
 
   // Comments & Activity states
   const [commentInput, setCommentInput] = useState("");
+  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
   const [showActivityDetails, setShowActivityDetails] = useState(true);
 
   // Copy Card popover states
@@ -247,6 +272,10 @@ export function CardDetailDrawer({
       setCopyTitle(`${card.title} (Copy)`);
       setCopyColumnId(card.column_id);
       setMoveTargetColId(card.column_id);
+      setAiProposal(null);
+      setAiError(null);
+      setAiUndoSnapshot(null);
+      setMentionedUserIds([]);
     }
   }, [card?.id]);
 
@@ -261,6 +290,16 @@ export function CardDetailDrawer({
 
   useEffect(() => {
     if (!card) return;
+    lastFocusedRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const firstFocusable = container.querySelector<HTMLElement>(
+        'input:not([disabled]), textarea:not([disabled]), button:not([disabled]), select:not([disabled]), [tabindex="0"]'
+      );
+      firstFocusable?.focus();
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (activePopover) {
@@ -268,11 +307,35 @@ export function CardDetailDrawer({
         } else {
           setSelectedCardId(null);
         }
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [card, activePopover, setSelectedCardId]);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      if (!useWorkspaceStore.getState().selectedCardId) {
+        lastFocusedRef.current?.focus?.();
+      }
+    };
+  }, [card?.id, activePopover, setSelectedCardId]);
 
   const cardActivities = useMemo(() => {
     if (!card) return [];
@@ -481,12 +544,27 @@ export function CardDetailDrawer({
     e.preventDefault();
     const trimmed = commentInput.trim();
     if (!trimmed) return;
+    const inferredIds = new Set<string>(mentionedUserIds);
+    const lower = trimmed.toLowerCase();
+    for (const m of board.members) {
+      if (m.id === currentUser.id) continue;
+      const firstToken = m.name.split(/\s+/)[0]?.toLowerCase() ?? "";
+      if (
+        lower.includes(`@${m.name.toLowerCase()}`) ||
+        (firstToken && lower.includes(`@${firstToken}`)) ||
+        lower.includes(`@${m.email.toLowerCase()}`)
+      ) {
+        inferredIds.add(m.id);
+      }
+    }
     setCommentInput("");
+    setMentionedUserIds([]);
     await onAddComment(card.id, {
       author_id: currentUser.id,
       author_name: currentUser.name,
       author_initials: currentUser.initials,
       content: trimmed,
+      mentioned_user_ids: inferredIds.size > 0 ? Array.from(inferredIds) : undefined,
     });
   };
 
@@ -541,16 +619,161 @@ export function CardDetailDrawer({
     }
   };
 
-  // AI Smart Enrich / Decompose
+  // AI Smart Enrich / Decompose — QA-01 Non-Destructive Proposal Review & Merge
   const handleTriggerAiDecompose = async () => {
     if (isDecomposing) return;
     setIsDecomposing(true);
+    setAiError(null);
     try {
-      await onAiDecompose(card.id);
+      const proposal = await onPreviewAiDecompose(card.id);
+      setAiProposal(proposal);
+      setAiSelections({
+        checklists: proposal.proposed_checklists.length > 0,
+        description: false,
+        storyPoints: false,
+        priority: false,
+        labels: false,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to generate AI proposal.";
+      setAiError(msg);
+      addToast({
+        id: `ai-err-${Date.now()}`,
+        ruleName: "AI Smart Enrich",
+        cardTitle: card.title,
+        actionSummary: msg,
+        timestamp: "Just now",
+      });
     } finally {
       setIsDecomposing(false);
     }
   };
+
+  const handleApplyAiProposal = async () => {
+    if (!aiProposal || isApplyingAi) return;
+    setIsApplyingAi(true);
+    try {
+      // Save exact snapshot for one-click Undo
+      setAiUndoSnapshot({
+        checklists: card.checklists.map((cl) => ({
+          ...cl,
+          items: cl.items.map((it) => ({ ...it })),
+        })),
+        subtasks: card.subtasks.map((st) => ({ ...st })),
+        description: card.description,
+        story_points: card.story_points ?? 0,
+        priority: card.priority,
+        label_ids: [...card.label_ids],
+        tags: [...card.tags],
+      });
+
+      const patch: UpdateCardRequest = {
+        tags: Array.from(new Set([...card.tags, "ai-decomposed"])),
+      };
+
+      if (aiSelections.checklists && aiProposal.proposed_checklists.length > 0) {
+        // Merge non-destructively: keep ALL existing checklists, IDs, order, items, and checked states
+        const mergedChecklists: Checklist[] = card.checklists.map((cl) => ({
+          ...cl,
+          items: cl.items.map((it) => ({ ...it })),
+        }));
+        const byTitle = new Map(
+          mergedChecklists.map((cl) => [cl.title.trim().toLowerCase(), cl])
+        );
+        let lastClPos = mergedChecklists
+          .map((cl) => cl.position)
+          .sort(comparePositions)
+          .at(-1);
+
+        for (const pCl of aiProposal.proposed_checklists) {
+          const key = pCl.title.trim().toLowerCase();
+          const existing = byTitle.get(key);
+          if (existing) {
+            const existingTitles = new Set(
+              existing.items.map((it) => it.title.trim().toLowerCase())
+            );
+            let lastItemPos = existing.items
+              .map((it) => it.position)
+              .sort(comparePositions)
+              .at(-1);
+            for (const item of pCl.items) {
+              if (!existingTitles.has(item.title.trim().toLowerCase())) {
+                const pos = generatePositionBetween(lastItemPos, undefined);
+                lastItemPos = pos;
+                existing.items.push({ ...item, position: pos });
+              }
+            }
+          } else {
+            const pos = generatePositionBetween(lastClPos, undefined);
+            lastClPos = pos;
+            const appended: Checklist = { ...pCl, position: pos };
+            mergedChecklists.push(appended);
+            byTitle.set(key, appended);
+          }
+        }
+        patch.checklists = mergedChecklists;
+
+        const existingSubTitles = new Set(
+          card.subtasks.map((st) => st.title.trim().toLowerCase())
+        );
+        const mergedSubtasks = [...card.subtasks];
+        let lastStPos = mergedSubtasks
+          .map((st) => st.position)
+          .sort(comparePositions)
+          .at(-1);
+        for (const st of aiProposal.proposed_subtasks) {
+          if (!existingSubTitles.has(st.title.trim().toLowerCase())) {
+            const pos = generatePositionBetween(lastStPos, undefined);
+            lastStPos = pos;
+            mergedSubtasks.push({ ...st, position: pos });
+          }
+        }
+        patch.subtasks = mergedSubtasks;
+      }
+
+      if (aiSelections.description && aiProposal.proposed_description) {
+        patch.description = aiProposal.proposed_description;
+      }
+      if (aiSelections.storyPoints) {
+        patch.story_points = aiProposal.proposed_story_points;
+      }
+      if (aiSelections.priority) {
+        patch.priority = aiProposal.proposed_priority;
+      }
+      if (aiSelections.labels && aiProposal.proposed_label_ids.length > 0) {
+        patch.label_ids = Array.from(
+          new Set([...card.label_ids, ...aiProposal.proposed_label_ids])
+        );
+      }
+
+      await onUpdateCard(card.id, patch);
+      setAiProposal(null);
+      addToast({
+        id: `ai-apply-${Date.now()}`,
+        ruleName: "AI Smart Enrich",
+        cardTitle: card.title,
+        actionSummary: "Merged selected AI suggestions without overwriting manual items.",
+        timestamp: "Just now",
+      });
+    } finally {
+      setIsApplyingAi(false);
+    }
+  };
+
+  const handleUndoAiEnrich = async () => {
+    if (!aiUndoSnapshot) return;
+    await onUpdateCard(card.id, aiUndoSnapshot);
+    setAiUndoSnapshot(null);
+    addToast({
+      id: `ai-undo-${Date.now()}`,
+      ruleName: "AI Smart Enrich",
+      cardTitle: card.title,
+      actionSummary: "Restored card to its state before AI enrichment.",
+      timestamp: "Just now",
+    });
+  };
+  void onAiDecompose;
 
   // Move Card Action
   const handleMoveCardToColumn = async (targetColId: string) => {
@@ -581,11 +804,13 @@ export function CardDetailDrawer({
     });
   };
 
+  const titleHeadingId = `card-dialog-title-${card.id}`;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={card.title}
+      aria-labelledby={titleHeadingId}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-zinc-950/60 px-3 py-6 backdrop-blur-xs sm:px-6 sm:py-10"
     >
       {/* Backdrop click receiver */}
@@ -595,7 +820,10 @@ export function CardDetailDrawer({
       />
 
       {/* Centered 2-Column Card Modal */}
-      <div className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-zinc-200/90 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+      <div
+        ref={dialogRef}
+        className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-zinc-200/90 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950"
+      >
         {/* Archived Banner (if card is archived) */}
         {card.is_archived && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/15 px-6 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
@@ -677,13 +905,21 @@ export function CardDetailDrawer({
         <div className="flex items-start justify-between gap-4 border-b border-zinc-200/80 px-6 pt-5 pb-4 dark:border-zinc-800/80">
           <div className="min-w-0 flex-1">
             {isViewer ? (
-              <h3 className="px-1.5 py-0.5 -mx-1.5 text-lg font-bold tracking-tight text-zinc-900 sm:text-xl dark:text-zinc-100">
+              <h3
+                id={titleHeadingId}
+                className="px-1.5 py-0.5 -mx-1.5 text-lg font-bold tracking-tight text-zinc-900 sm:text-xl dark:text-zinc-100"
+              >
                 {card.title}
               </h3>
             ) : (
-              <input
-                type="text"
-                value={titleDraft}
+              <>
+                <span id={titleHeadingId} className="sr-only">
+                  {card.title}
+                </span>
+                <input
+                  type="text"
+                  aria-label="Card title"
+                  value={titleDraft}
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onBlur={handleSaveTitle}
                 onKeyDown={(e) => {
@@ -691,6 +927,7 @@ export function CardDetailDrawer({
                 }}
                 className="w-full rounded-lg bg-transparent px-1.5 py-0.5 -mx-1.5 text-lg font-bold tracking-tight text-zinc-900 focus:bg-zinc-100 focus:outline-none sm:text-xl dark:text-zinc-100 dark:focus:bg-zinc-900"
               />
+              </>
             )}
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -1521,11 +1758,14 @@ export function CardDetailDrawer({
                             <button
                               key={m.id}
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
                                 setCommentInput((prev) =>
                                   prev.replace(/@([a-zA-Z0-9_]*)$/, `@${m.name.split(" ")[0]} `)
-                                )
-                              }
+                                );
+                                setMentionedUserIds((prev) =>
+                                  prev.includes(m.id) ? prev : [...prev, m.id]
+                                );
+                              }}
                               className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
                             >
                               <span>@{m.name}</span>
@@ -1628,34 +1868,212 @@ export function CardDetailDrawer({
 
           {/* RIGHT ACTION SIDEBAR ("Add to card" & "Actions") (4 cols) */}
           <div className="space-y-5 md:col-span-4">
-            {/* ✨ AI Smart Enrich / Decompose Button */}
+            {/* AI Smart Enrich / Decompose (Non-Destructive Review & Merge) */}
             {!isViewer && (
-              <div className="rounded-xl border border-indigo-500/35 bg-gradient-to-br from-indigo-500/15 via-violet-500/10 to-transparent p-3.5">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                  <Sparkles className="h-4 w-4 text-indigo-500" />
-                  <span>Kanbanify AI Smart Enrich</span>
+              <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>Kanbanify AI Smart Enrich</span>
+                  </div>
                 </div>
                 <p className="mb-3 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                  Auto-generate structured spec, suggested color labels, and
-                  categorized checklists.
+                  Preview suggested checklists and metadata before applying. Existing manual items are preserved.
                 </p>
-                <button
-                  type="button"
-                  disabled={isDecomposing}
-                  onClick={handleTriggerAiDecompose}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
-                >
-                  <Sparkles
-                    className={`h-3.5 w-3.5 ${
-                      isDecomposing ? "animate-spin" : ""
-                    }`}
-                  />
-                  <span>
-                    {isDecomposing
-                      ? "Enriching Card..."
-                      : "✨ AI Smart Enrich"}
-                  </span>
-                </button>
+
+                {aiError && (
+                  <p className="mb-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-700 dark:text-rose-300">
+                    {aiError}
+                  </p>
+                )}
+
+                {!aiProposal ? (
+                  <button
+                    type="button"
+                    disabled={isDecomposing}
+                    onClick={handleTriggerAiDecompose}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition-all hover:bg-indigo-500 active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <Sparkles
+                      className={`h-3.5 w-3.5 ${
+                        isDecomposing ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>
+                      {isDecomposing
+                        ? "Generating Proposal..."
+                        : "AI Smart Enrich"}
+                    </span>
+                  </button>
+                ) : (
+                  <div
+                    data-testid="ai-proposal-panel"
+                    className="space-y-2.5 rounded-lg border border-indigo-500/30 bg-white p-2.5 dark:bg-zinc-950"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
+                        Review AI Proposal
+                      </span>
+                      {aiProposal.generation_source && (
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[9px] text-zinc-500 uppercase dark:bg-zinc-800 dark:text-zinc-400">
+                          {aiProposal.generation_source === "llm" ? "LLM" : "Heuristic"}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 text-[11px] text-zinc-700 dark:text-zinc-300">
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={aiSelections.checklists}
+                          onChange={(e) =>
+                            setAiSelections((s) => ({
+                              ...s,
+                              checklists: e.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 rounded border-zinc-300 accent-indigo-600"
+                        />
+                        <span>
+                          Append{" "}
+                          <span className="font-mono tabular-nums font-semibold">
+                            {aiProposal.proposed_checklists.length}
+                          </span>{" "}
+                          checklist(s) (
+                          <span className="font-mono tabular-nums">
+                            {aiProposal.proposed_checklists.reduce(
+                              (acc, cl) => acc + cl.items.length,
+                              0
+                            )}
+                          </span>{" "}
+                          items) — keeps manual items
+                        </span>
+                      </label>
+
+                      {aiProposal.proposed_description && (
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={aiSelections.description}
+                            onChange={(e) =>
+                              setAiSelections((s) => ({
+                                ...s,
+                                description: e.target.checked,
+                              }))
+                            }
+                            className="mt-0.5 rounded border-zinc-300 accent-indigo-600"
+                          />
+                          <span>Replace description with AI spec</span>
+                        </label>
+                      )}
+
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={aiSelections.storyPoints}
+                          onChange={(e) =>
+                            setAiSelections((s) => ({
+                              ...s,
+                              storyPoints: e.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 rounded border-zinc-300 accent-indigo-600"
+                        />
+                        <span>
+                          Story points:{" "}
+                          <span className="font-mono tabular-nums">
+                            {card.story_points} → {aiProposal.proposed_story_points}
+                          </span>
+                        </span>
+                      </label>
+
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={aiSelections.priority}
+                          onChange={(e) =>
+                            setAiSelections((s) => ({
+                              ...s,
+                              priority: e.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 rounded border-zinc-300 accent-indigo-600"
+                        />
+                        <span>
+                          Priority:{" "}
+                          <span className="font-mono">
+                            {card.priority} → {aiProposal.proposed_priority}
+                          </span>
+                        </span>
+                      </label>
+
+                      {aiProposal.proposed_label_ids.some(
+                        (id) => !card.label_ids.includes(id)
+                      ) && (
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={aiSelections.labels}
+                            onChange={(e) =>
+                              setAiSelections((s) => ({
+                                ...s,
+                                labels: e.target.checked,
+                              }))
+                            }
+                            className="mt-0.5 rounded border-zinc-300 accent-indigo-600"
+                          />
+                          <span>
+                            Add{" "}
+                            <span className="font-mono tabular-nums">
+                              {
+                                aiProposal.proposed_label_ids.filter(
+                                  (id) => !card.label_ids.includes(id)
+                                ).length
+                              }
+                            </span>{" "}
+                            suggested label(s)
+                          </span>
+                        </label>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={
+                          isApplyingAi ||
+                          (!aiSelections.checklists &&
+                            !aiSelections.description &&
+                            !aiSelections.storyPoints &&
+                            !aiSelections.priority &&
+                            !aiSelections.labels)
+                        }
+                        onClick={handleApplyAiProposal}
+                        className="flex-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        {isApplyingAi ? "Applying..." : "Apply Selected"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isApplyingAi}
+                        onClick={() => setAiProposal(null)}
+                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {aiUndoSnapshot && !aiProposal && (
+                  <button
+                    type="button"
+                    onClick={handleUndoAiEnrich}
+                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-200"
+                  >
+                    Undo last AI Enrich
+                  </button>
+                )}
               </div>
             )}
 

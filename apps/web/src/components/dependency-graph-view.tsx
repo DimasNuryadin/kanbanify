@@ -42,6 +42,7 @@ export function DependencyGraphView() {
   const [graphData, setGraphData] = useState<BoardDependencyGraph | null>(null);
   const [showConnectedOnly, setShowConnectedOnly] = useState(true);
   const [isLoadingGraph, setIsLoadingGraph] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   // Link Quick-Bar state
   const [selectedBlockerId, setSelectedBlockerId] = useState("");
@@ -329,8 +330,34 @@ export function DependencyGraphView() {
             </form>
           )}
 
-          {/* Graph Legend */}
-          <div className="flex items-center gap-2 text-[11px]">
+          {/* Zoom & Graph Legend */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                className="px-2 py-0.5 font-mono text-xs text-zinc-700 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                aria-label="Reset zoom"
+                onClick={() => setZoom(1)}
+                className="border-x border-zinc-200 px-2 py-0.5 font-mono tabular-nums text-[10px] text-zinc-600 hover:bg-zinc-200/70 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
+                className="px-2 py-0.5 font-mono text-xs text-zinc-700 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                +
+              </button>
+            </div>
             <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-bold text-rose-600 dark:text-rose-400">
               <Flame className="h-3 w-3 text-rose-500" />
               Critical Path
@@ -360,8 +387,12 @@ export function DependencyGraphView() {
           }} />
 
           <div
-            className="relative"
-            style={{ width: `${canvasWidth}px`, height: `${canvasHeight}px` }}
+            className="relative origin-top-left transition-transform duration-150"
+            style={{
+              width: `${canvasWidth}px`,
+              height: `${canvasHeight}px`,
+              transform: `scale(${zoom})`,
+            }}
           >
             {/* SVG Connecting Arrows */}
             <svg

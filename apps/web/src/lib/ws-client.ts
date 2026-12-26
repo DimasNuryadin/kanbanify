@@ -33,6 +33,20 @@ import { z } from "zod";
 export const WS_BASE_URL =
   process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000/ws";
 
+function resolveWsBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
+  if (typeof window !== "undefined") {
+    const isLocal =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+    if (!isLocal) {
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      return `${protocol}//${window.location.host}/ws`;
+    }
+  }
+  return WS_BASE_URL;
+}
+
 export type WSConnectionStatus =
   | "mock"
   | "connecting"
@@ -94,7 +108,7 @@ export class BoardWebSocketClient {
 
     try {
       this.handlers.onStatusChange("connecting");
-      const base = WS_BASE_URL.replace(/\/$/, "");
+      const base = resolveWsBaseUrl().replace(/\/$/, "");
       const token = window.localStorage.getItem("kanbanify_auth_token");
       const query = token ? `?token=${encodeURIComponent(token)}` : "";
       const url = `${base}/boards/${this.boardId}${query}`;

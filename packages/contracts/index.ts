@@ -227,6 +227,54 @@ export const DEFAULT_WORKSPACE = {
 
 export const DEFAULT_BOARD_TEMPLATES = [
   {
+    id: "blank",
+    name: "Blank Board",
+    description: "Start fresh with standard To Do, In Progress, and Done lists.",
+    category: "PERSONAL" as const,
+    background: {
+      type: "gradient" as const,
+      value: "linear-gradient(135deg, #18181b 0%, #27272a 50%, #3f3f46 100%)",
+    },
+    default_columns: ["To Do", "In Progress", "Done"],
+    sample_cards_count: 0,
+  },
+  {
+    id: "kanban-default",
+    name: "Kanban Default",
+    description: "Classic flow with Backlog, In Progress, Review, and Done.",
+    category: "ENGINEERING" as const,
+    background: {
+      type: "gradient" as const,
+      value: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%)",
+    },
+    default_columns: ["Backlog", "In Progress", "Review", "Done"],
+    sample_cards_count: 0,
+  },
+  {
+    id: "agile-sprint",
+    name: "Agile Sprint",
+    description: "Sprint Ready, In Progress, Code Review, and Done with story points.",
+    category: "ENGINEERING" as const,
+    background: {
+      type: "gradient" as const,
+      value: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%)",
+    },
+    default_columns: ["Backlog", "Sprint Ready", "In Progress", "Code Review", "Done"],
+    sample_cards_count: 0,
+  },
+  {
+    id: "bug-tracker",
+    name: "Bug Tracker",
+    description: "Reported, Reproducing, Fixing, QA Verification, and Resolved.",
+    category: "ENGINEERING" as const,
+    background: {
+      type: "gradient" as const,
+      value: "linear-gradient(135deg, #450a0a 0%, #7f1d1d 50%, #18181b 100%)",
+    },
+    default_columns: ["Reported", "Reproducing", "Fixing", "QA Verification", "Resolved"],
+    sample_cards_count: 0,
+  },
+  {
     id: "template-engineering-sprint",
     name: "Engineering Sprint",
     description: "Agile 2-week sprint board with Backlog, In Progress, Review, and Done columns with Butler automation.",
@@ -1060,6 +1108,7 @@ export const CreateCommentRequestSchema = z.object({
   author_name: z.string().min(1).max(120).optional().default("Alex Rivera"),
   author_initials: z.string().min(1).max(4).optional().default("AR"),
   content: z.string().min(1),
+  mentioned_user_ids: z.array(z.string().min(1)).optional(),
 });
 export type CreateCommentRequest = z.infer<typeof CreateCommentRequestSchema>;
 
@@ -1360,6 +1409,18 @@ export const AIDecomposeResponseSchema = z.object({
   potential_risks: z.array(z.string()),
 });
 export type AIDecomposeResponse = z.infer<typeof AIDecomposeResponseSchema>;
+
+export const AIDecomposeProposalSchema = z.object({
+  card_id: z.string().min(1),
+  proposed_checklists: z.array(ChecklistSchema),
+  proposed_subtasks: z.array(SubtaskSchema),
+  proposed_description: z.string().nullable().default(null),
+  proposed_story_points: z.number().int().min(0).max(100),
+  proposed_priority: PriorityEnum,
+  proposed_label_ids: z.array(z.string().min(1)),
+  generation_source: z.enum(["llm", "heuristic_fallback"]).optional(),
+});
+export type AIDecomposeProposal = z.infer<typeof AIDecomposeProposalSchema>;
 
 export const SuggestedChecklistSchema = z.object({
   title: z.string().min(1).max(150).default("Checklist"),

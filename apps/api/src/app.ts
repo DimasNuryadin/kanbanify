@@ -9,6 +9,7 @@ import {
   AddCardDependencyResponseSchema,
   AIAnalyticsReportSchema,
   AICriticalPathResponseSchema,
+  AIDecomposeProposalSchema,
   AIDecomposeRequestSchema,
   AIDecomposeResponseSchema,
   AIParseAutomationRequestSchema,
@@ -128,6 +129,8 @@ const NonEmptyIdParamSchema = z.string().min(1);
 const OptionalAIDecomposeBodySchema = z
   .object({
     board_context: z.array(z.string()).optional(),
+    dry_run: z.boolean().optional(),
+    merge: z.boolean().optional(),
   })
   .optional();
 
@@ -1436,14 +1439,16 @@ export async function buildApp(
     async (req, reply) => {
       const boardId = UuidParamSchema.parse(req.params.boardId);
       const body = CreateCardRequestSchema.parse(req.body);
-      const card = await repository.createCard(boardId, body);
+      const actorId = req.user?.id ?? getActorId(req.headers);
+      const actorName = req.user?.name ?? "System";
+      const card = await repository.createCard(boardId, body, actorName);
       const initialValidated = CardSchema.parse(card);
 
       await hub.broadcast({
         event: "CARD_CREATED",
         board_id: boardId,
         data: initialValidated,
-        actor_id: getActorId(req.headers),
+        actor_id: actorId,
       });
 
       // Trigger Butler automations for card creation
@@ -1457,7 +1462,7 @@ export async function buildApp(
       void webhookDispatcher.dispatchBoardEvent(boardId, {
         event: "CARD_CREATED",
         board_id: boardId,
-        actor: { id: getActorId(req.headers), name: "Alex Rivera" },
+        actor: { id: actorId, name: actorName },
         data: {
           card_id: validated.id,
           card_title: validated.title,
@@ -1519,7 +1524,9 @@ export async function buildApp(
         );
       }
 
-      const updated = await repository.updateCard(cardId, body);
+      const actorId = req.user?.id ?? getActorId(req.headers);
+      const actorName = req.user?.name ?? "System";
+      const updated = await repository.updateCard(cardId, body, { actorName });
       const validatedUpdated = CardSchema.parse(updated);
 
       const archiveChanged =
@@ -1530,7 +1537,7 @@ export async function buildApp(
         event: archiveChanged ? "CARD_ARCHIVED" : "CARD_UPDATED",
         board_id: validatedUpdated.board_id,
         data: validatedUpdated,
-        actor_id: getActorId(req.headers),
+        actor_id: actorId,
       });
 
       // Trigger Butler automations for card update
@@ -1549,7 +1556,7 @@ export async function buildApp(
         void webhookDispatcher.dispatchBoardEvent(existing.board_id, {
           event: "CARD_ARCHIVED",
           board_id: existing.board_id,
-          actor: { id: getActorId(req.headers), name: "Alex Rivera" },
+          actor: { id: actorId, name: actorName },
           data: {
             card_id: validated.id,
             card_title: validated.title,
@@ -1585,7 +1592,9 @@ export async function buildApp(
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = MoveCardRequestSchema.parse(req.body);
-      const { card, sourceColumnId } = await repository.moveCard(cardId, body);
+      const actorId = req.user?.id ?? getActorId(req.headers);
+      const actorName = req.user?.name ?? "System";
+      const { card, sourceColumnId } = await repository.moveCard(cardId, body, actorName);
       const validatedCard = CardSchema.parse(card);
 
       const moveEventData = CardMovedEventDataSchema.parse({
@@ -1600,7 +1609,7 @@ export async function buildApp(
         event: "CARD_MOVED",
         board_id: validatedCard.board_id,
         data: moveEventData,
-        actor_id: getActorId(req.headers),
+        actor_id: actorId,
       });
 
       // Trigger Butler automations for card move
@@ -1619,7 +1628,7 @@ export async function buildApp(
       void webhookDispatcher.dispatchBoardEvent(card.board_id, {
         event: "CARD_MOVED",
         board_id: card.board_id,
-        actor: { id: getActorId(req.headers), name: "Alex Rivera" },
+        actor: { id: actorId, name: actorName },
         data: {
           card_id: validated.id,
           card_title: validated.title,
@@ -1655,14 +1664,16 @@ export async function buildApp(
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
       const body = CopyCardRequestSchema.parse(req.body ?? {});
-      const copied = await repository.copyCard(cardId, body);
+      const actorId = req.user?.id ?? getActorId(req.headers);
+      const actorName = req.user?.name ?? "System";
+      const copied = await repository.copyCard(cardId, body, actorName);
       const validated = CardSchema.parse(copied);
 
       await hub.broadcast({
         event: "CARD_CREATED",
         board_id: validated.board_id,
         data: validated,
-        actor_id: getActorId(req.headers),
+        actor_id: actorId,
       });
 
       return reply.status(201).send(validated);
@@ -1674,19 +1685,21 @@ export async function buildApp(
     { preHandler: requireBoardAccess(["ADMIN", "EDITOR"], authService, repository) },
     async (req, reply) => {
       const cardId = UuidParamSchema.parse(req.params.cardId);
-      const result = await repository.deleteCard(cardId);
+      const actorId = req.user?.id ?? getActorId(req.headers);
+      const actorName = req.user?.name ?? "System";
+      const result = await repository.deleteCard(cardId, actorName);
 
       await hub.broadcast({
         event: "CARD_ARCHIVED",
         board_id: result.board_id,
         data: { id: result.id, deleted: true },
-        actor_id: getActorId(req.headers),
+        actor_id: actorId,
       });
 
       void webhookDispatcher.dispatchBoardEvent(result.board_id, {
         event: "CARD_ARCHIVED",
         board_id: result.board_id,
-        actor: { id: getActorId(req.headers), name: "Alex Rivera" },
+        actor: { id: actorId, name: actorName },
         data: {
           card_id: result.id,
           is_archived: true,
@@ -1731,7 +1744,15 @@ export async function buildApp(
         }
       }
 
-      const body = CreateCommentRequestSchema.parse(rawBody);
+      const parsedComment = CreateCommentRequestSchema.parse(rawBody);
+      const body = req.user
+        ? {
+            ...parsedComment,
+            author_id: req.user.id,
+            author_name: req.user.name,
+            author_initials: req.user.initials,
+          }
+        : parsedComment;
       const { comment, card } = await repository.addComment(cardId, body);
       const validatedComment = CommentSchema.parse(comment);
       const validatedCard = CardSchema.parse(card);
@@ -1744,6 +1765,7 @@ export async function buildApp(
             card: validatedCard,
             author: req.user,
             commentContent: validatedComment.content,
+            mentionedUserIds: parsedComment.mentioned_user_ids,
           });
         }
       }
@@ -1752,7 +1774,7 @@ export async function buildApp(
         event: "COMMENT_ADDED",
         board_id: validatedCard.board_id,
         data: validatedComment,
-        actor_id: getActorId(req.headers),
+        actor_id: req.user?.id ?? getActorId(req.headers),
       });
 
       void webhookDispatcher.dispatchBoardEvent(validatedCard.board_id, {
@@ -1838,6 +1860,7 @@ export async function buildApp(
         existingCard.priority === "URGENT" ? "URGENT" : "HIGH";
       let structuredDescription: string | undefined;
       let matchedLabelIds: string[] | undefined;
+      let generationSource: "llm" | "heuristic_fallback" = "llm";
 
       try {
         // Attempt Phase 2 rich card enrichment first (/internal/v1/enrich-card)
@@ -1995,6 +2018,7 @@ export async function buildApp(
         if (err instanceof AppError) {
           throw err;
         }
+        generationSource = "heuristic_fallback";
         const message = err instanceof Error ? err.message : String(err);
         console.warn(
           `[AIDecomposeProxy] AI Engine unreachable at ${aiEngineBaseUrl} (${message}); using deterministic decomposition fallback.`
@@ -2080,6 +2104,90 @@ export async function buildApp(
         }
       }
 
+      // QA-01: Non-destructive preview mode returns a proposal without mutating the card or broadcasting
+      if (parsedBody?.dry_run === true) {
+        const proposal = AIDecomposeProposalSchema.parse({
+          card_id: cardId,
+          proposed_checklists: generatedChecklists,
+          proposed_subtasks: generatedSubtasks,
+          proposed_description: structuredDescription ?? null,
+          proposed_story_points: estimatedStoryPoints,
+          proposed_priority: suggestedPriority,
+          proposed_label_ids: matchedLabelIds ?? existingCard.label_ids,
+          generation_source: generationSource,
+        });
+        return reply.status(200).send(proposal);
+      }
+
+      // QA-01: Merge safely by default so manual checklists, completion state, and metadata are never wiped
+      const shouldMerge = parsedBody?.merge !== false;
+      let finalChecklists: Checklist[] = generatedChecklists;
+      let finalSubtasks: Subtask[] = generatedSubtasks;
+      let finalStoryPoints = estimatedStoryPoints;
+      let finalPriority: Priority = suggestedPriority;
+      let finalDescription: string | undefined = structuredDescription;
+      let finalLabelIds: string[] | undefined = matchedLabelIds;
+
+      if (shouldMerge) {
+        finalChecklists = existingCard.checklists.map((cl) => ({
+          ...cl,
+          items: cl.items.map((it) => ({ ...it })),
+        }));
+        const existingTitles = new Map(
+          finalChecklists.map((cl) => [cl.title.trim().toLowerCase(), cl])
+        );
+        let nextIdx = finalChecklists.length;
+        for (const proposedCl of generatedChecklists) {
+          const key = proposedCl.title.trim().toLowerCase();
+          const match = existingTitles.get(key);
+          if (match) {
+            const existingItemTitles = new Set(
+              match.items.map((it) => it.title.trim().toLowerCase())
+            );
+            let itemIdx = match.items.length;
+            for (const item of proposedCl.items) {
+              if (!existingItemTitles.has(item.title.trim().toLowerCase())) {
+                match.items.push({ ...item, position: `a${itemIdx++}` });
+              }
+            }
+          } else {
+            const appended: Checklist = {
+              ...proposedCl,
+              position: `z${nextIdx++}`,
+            };
+            finalChecklists.push(appended);
+            existingTitles.set(key, appended);
+          }
+        }
+
+        const existingSubtaskTitles = new Set(
+          existingCard.subtasks.map((st) => st.title.trim().toLowerCase())
+        );
+        finalSubtasks = [...existingCard.subtasks];
+        let stIdx = finalSubtasks.length;
+        for (const st of generatedSubtasks) {
+          if (!existingSubtaskTitles.has(st.title.trim().toLowerCase())) {
+            finalSubtasks.push({ ...st, position: `z${stIdx++}` });
+          }
+        }
+
+        // Preserve existing non-empty metadata on direct merge calls
+        if (existingCard.story_points !== null && existingCard.story_points > 0) {
+          finalStoryPoints = existingCard.story_points;
+        }
+        if (existingCard.description.trim().length > 0) {
+          finalDescription = undefined;
+        }
+        if (existingCard.priority) {
+          finalPriority = existingCard.priority;
+        }
+        if (matchedLabelIds) {
+          finalLabelIds = Array.from(
+            new Set([...existingCard.label_ids, ...matchedLabelIds])
+          );
+        }
+      }
+
       const nextTags = Array.from(
         new Set([...existingCard.tags, "ai-decomposed"])
       );
@@ -2087,22 +2195,22 @@ export async function buildApp(
       const updatedCard = await repository.updateCard(
         cardId,
         {
-          checklists: generatedChecklists,
-          subtasks: generatedSubtasks,
-          story_points: estimatedStoryPoints,
-          priority: suggestedPriority,
+          checklists: finalChecklists,
+          subtasks: finalSubtasks,
+          story_points: finalStoryPoints,
+          priority: finalPriority,
           tags: nextTags,
-          ...(structuredDescription !== undefined
-            ? { description: structuredDescription }
+          ...(finalDescription !== undefined
+            ? { description: finalDescription }
             : {}),
-          ...(matchedLabelIds !== undefined
-            ? { label_ids: matchedLabelIds }
+          ...(finalLabelIds !== undefined
+            ? { label_ids: finalLabelIds }
             : {}),
         },
         {
-          actorName: "Kanbanify AI",
+          actorName: req.user ? `${req.user.name} (via Kanbanify AI)` : "Kanbanify AI",
           activityActionType: "CHECKLIST_COMPLETED",
-          activityDescription: `decomposed ${existingCard.title} into ${generatedChecklists.length} checklist(s)`,
+          activityDescription: `merged AI enrichment for ${existingCard.title} (${finalChecklists.length} checklist(s))`,
         }
       );
 
@@ -2112,7 +2220,7 @@ export async function buildApp(
         event: "CARD_UPDATED",
         board_id: validated.board_id,
         data: validated,
-        actor_id: getActorId(req.headers),
+        actor_id: req.user?.id ?? getActorId(req.headers),
       });
 
       return reply.status(200).send(validated);

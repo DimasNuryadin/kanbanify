@@ -352,16 +352,16 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
       </div>
 
       {/* 1. TOP KPI METRIC CARDS (6 CARDS) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {/* Card 1: Completion Rate (Progress Ring + Bar) */}
-        <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
+        <div className="min-w-0 relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                 Completion Rate
               </p>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-white">
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="font-mono tabular-nums text-2xl font-bold text-zinc-900 dark:text-white">
                   {analytics.completion_rate.toFixed(1)}%
                 </span>
                 <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -413,14 +413,14 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
         </div>
 
         {/* Card 2: Sprint Velocity (Story Points) */}
-        <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
+        <div className="min-w-0 relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                 Sprint Velocity (Pts)
               </p>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-white">
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="font-mono tabular-nums text-2xl font-bold text-zinc-900 dark:text-white">
                   {analytics.completed_story_points}
                   <span className="text-sm font-normal text-zinc-400">
                     /{analytics.total_story_points}
@@ -453,14 +453,14 @@ export function AnalyticsView({ onOpenImportExport }: AnalyticsViewProps) {
         </div>
 
         {/* Card 3: Checklist Completion */}
-        <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
+        <div className="min-w-0 relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 p-4 shadow-xs backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                 Checklist Completion
               </p>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="font-mono text-2xl font-bold text-zinc-900 dark:text-white">
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="font-mono tabular-nums text-2xl font-bold text-zinc-900 dark:text-white">
                   {analytics.checklist_completion_rate.toFixed(1)}%
                 </span>
                 <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300">

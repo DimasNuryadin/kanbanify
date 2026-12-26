@@ -1057,7 +1057,7 @@ function SortableKanbanCard(props: KanbanCardItemProps) {
   }
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes}>
+    <div ref={setNodeRef} style={style} {...(isViewer ? {} : attributes)}>
       <KanbanCardContent {...props} dragHandleProps={listeners} />
     </div>
   );
@@ -1237,8 +1237,8 @@ function SortableKanbanColumn({
     <div
       ref={setNodeRef}
       style={style}
-      {...attributes}
-      className={`flex max-h-[calc(100vh-148px)] w-[310px] shrink-0 flex-col rounded-2xl border p-2.5 transition-colors duration-150 sm:w-[325px] ${columnPresetClasses}`}
+      {...(isViewer ? {} : attributes)}
+      className={`flex max-h-full w-[310px] shrink-0 flex-col rounded-2xl border p-2.5 transition-colors duration-150 sm:w-[325px] ${columnPresetClasses}`}
     >
       {/* Top Color Accent Bar if column.color is set */}
       {column.color && (
@@ -1754,7 +1754,10 @@ export function KanbanBoard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex items-start gap-4 overflow-x-auto pb-8">
+      <div
+        data-testid="kanban-board-scroll"
+        className="flex min-h-0 flex-1 items-start gap-4 overflow-x-auto overflow-y-hidden pb-3"
+      >
         <SortableContext
           items={columnIds}
           strategy={horizontalListSortingStrategy}

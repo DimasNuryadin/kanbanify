@@ -144,6 +144,8 @@ export function WorkspaceHeader({
   const activeRole = useWorkspaceStore((s) => s.activeRole);
   const switchDemoUser = useWorkspaceStore((s) => s.switchDemoUser);
   const setShareModalOpen = useWorkspaceStore((s) => s.setShareModalOpen);
+  const setSelectedCardId = useWorkspaceStore((s) => s.setSelectedCardId);
+  const setActiveBoardId = useWorkspaceStore((s) => s.setActiveBoardId);
   const logout = useWorkspaceStore((s) => s.logout);
   const router = useRouter();
 
@@ -159,11 +161,22 @@ export function WorkspaceHeader({
 
   useEffect(() => {
     if (useMockMode) return;
-    apiClient
-      .listNotifications()
-      .then((items) => setNotifications(items))
-      .catch(() => undefined);
-  }, [useMockMode, board.id]);
+    let cancelled = false;
+    const fetchNotifs = () => {
+      apiClient
+        .listNotifications()
+        .then((items) => {
+          if (!cancelled) setNotifications(items);
+        })
+        .catch(() => undefined);
+    };
+    fetchNotifs();
+    const timer = window.setInterval(fetchNotifs, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [useMockMode, board.id, currentUser.id]);
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(board.title);
@@ -697,6 +710,16 @@ export function WorkspaceHeader({
                           if (!useMockMode) {
                             void apiClient.markNotificationRead(n.id).catch(() => undefined);
                           }
+                          setIsNotifOpen(false);
+                          if (n.board_id && n.board_id !== board.id) {
+                            setActiveBoardId(n.board_id);
+                            router.replace(`/?boardId=${encodeURIComponent(n.board_id)}`, {
+                              scroll: false,
+                            });
+                          }
+                          if (n.card_id) {
+                            setSelectedCardId(n.card_id);
+                          }
                         }}
                         className={`w-full rounded-lg border p-2 text-left text-xs transition-colors ${
                           n.is_read
@@ -1137,7 +1160,7 @@ export function WorkspaceHeader({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search cards..."
-              className="w-full rounded-lg border border-zinc-200/80 bg-zinc-50 py-1 pr-7 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400"
+              className="w-full rounded-lg border border-zinc-200/80 bg-zinc-50 py-1 pr-7 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800/80 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-indigo-400 dark:focus:bg-zinc-900 dark:focus:text-zinc-100"
             />
             {searchQuery && (
               <button

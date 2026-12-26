@@ -118,6 +118,8 @@ interface WorkspaceState {
   // Active Board & Canvas
   board: Board;
   activeBoardId: string;
+  isBoardLoaded: boolean;
+  boardLoadError: string | null;
   viewMode: ViewMode;
   themeMode: ThemeMode;
   useMockMode: boolean;
@@ -188,6 +190,7 @@ interface WorkspaceState {
   // Actions
   setBoard: (board: Board) => void;
   setActiveBoardId: (id: string) => void;
+  setBoardLoadError: (err: string | null) => void;
   setViewMode: (view: ViewMode) => void;
   setThemeMode: (theme: ThemeMode) => void;
   setUseMockMode: (useMock: boolean, fallbackNotice?: string | null) => void;
@@ -355,6 +358,8 @@ function sortBoard(board: Board): Board {
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   board: sortBoard(INITIAL_SEED_BOARD),
   activeBoardId: SEED_BOARD_ID,
+  isBoardLoaded: DEFAULT_USE_MOCK,
+  boardLoadError: null,
   viewMode: "kanban",
   themeMode: "dark",
   useMockMode: DEFAULT_USE_MOCK,
@@ -370,10 +375,27 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   pendingInviteToken: null,
   inviteBannerData: null,
 
-  workspaces: [
-    {
-      ...DEFAULT_WORKSPACE,
-      boards: INITIAL_SEED_BOARDS.map((b) => ({
+  workspaces: DEFAULT_USE_MOCK
+    ? [
+        {
+          ...DEFAULT_WORKSPACE,
+          boards: INITIAL_SEED_BOARDS.map((b) => ({
+            id: b.id,
+            workspace_id: b.workspace_id,
+            title: b.title,
+            is_starred: b.is_starred,
+            background: b.background,
+            card_count: b.cards.filter((c) => !c.is_archived).length,
+            updated_at: b.created_at,
+            created_at: b.created_at,
+            description: b.description,
+          })),
+        },
+      ]
+    : [],
+  currentWorkspaceId: SEED_WORKSPACE_ID,
+  boardSummaries: DEFAULT_USE_MOCK
+    ? INITIAL_SEED_BOARDS.map((b) => ({
         id: b.id,
         workspace_id: b.workspace_id,
         title: b.title,
@@ -383,21 +405,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         updated_at: b.created_at,
         created_at: b.created_at,
         description: b.description,
-      })),
-    },
-  ],
-  currentWorkspaceId: SEED_WORKSPACE_ID,
-  boardSummaries: INITIAL_SEED_BOARDS.map((b) => ({
-    id: b.id,
-    workspace_id: b.workspace_id,
-    title: b.title,
-    is_starred: b.is_starred,
-    background: b.background,
-    card_count: b.cards.filter((c) => !c.is_archived).length,
-    updated_at: b.created_at,
-    created_at: b.created_at,
-    description: b.description,
-  })),
+      }))
+    : [],
   isSidebarOpen: true,
 
   areLabelsExpanded: true,
@@ -450,13 +459,25 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   },
 
   setBoard: (board) =>
-    set({
-      board: sortBoard(board),
-      activeBoardId: board.id,
-      automationRules: [...(board.automation_rules ?? [])],
+    set((state) => {
+      const sorted = sortBoard(board);
+      const activeCount = sorted.cards.filter((c) => !c.is_archived).length;
+      return {
+        board: sorted,
+        activeBoardId: sorted.id,
+        isBoardLoaded: true,
+        boardLoadError: null,
+        automationRules: [...(sorted.automation_rules ?? [])],
+        boardSummaries: state.boardSummaries.map((s) =>
+          s.id === sorted.id
+            ? { ...s, title: sorted.title, is_starred: sorted.is_starred, card_count: activeCount }
+            : s
+        ),
+      };
     }),
 
   setActiveBoardId: (id) => set({ activeBoardId: id }),
+  setBoardLoadError: (boardLoadError) => set({ boardLoadError }),
   setViewMode: (viewMode) => set({ viewMode }),
   setThemeMode: (themeMode) => set({ themeMode }),
   setUseMockMode: (useMockMode, fallbackNotice = null) =>
@@ -1117,24 +1138,35 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         existing === -1
           ? [...state.board.cards, card]
           : state.board.cards.map((c) => (c.id === card.id ? card : c));
+      const activeCount = nextCards.filter((c) => !c.is_archived).length;
 
       return {
         board: sortBoard({
           ...state.board,
           cards: nextCards,
         }),
+        boardSummaries: state.boardSummaries.map((s) =>
+          s.id === state.board.id ? { ...s, card_count: activeCount } : s
+        ),
       };
     }),
 
   removeCard: (cardId) =>
-    set((state) => ({
-      board: sortBoard({
-        ...state.board,
-        cards: state.board.cards.filter((c) => c.id !== cardId),
-      }),
-      selectedCardId:
-        state.selectedCardId === cardId ? null : state.selectedCardId,
-    })),
+    set((state) => {
+      const nextCards = state.board.cards.filter((c) => c.id !== cardId);
+      const activeCount = nextCards.filter((c) => !c.is_archived).length;
+      return {
+        board: sortBoard({
+          ...state.board,
+          cards: nextCards,
+        }),
+        boardSummaries: state.boardSummaries.map((s) =>
+          s.id === state.board.id ? { ...s, card_count: activeCount } : s
+        ),
+        selectedCardId:
+          state.selectedCardId === cardId ? null : state.selectedCardId,
+      };
+    }),
 
   upsertColumn: (column) =>
     set((state) => {

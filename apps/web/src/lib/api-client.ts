@@ -2,6 +2,8 @@ import {
   Activity,
   AIAnalyticsReport,
   AIAnalyticsReportSchema,
+  AIDecomposeProposal,
+  AIDecomposeProposalSchema,
   AIParseAutomationResponse,
   AIParseAutomationResponseSchema,
   AIPermissionAuditResponse,
@@ -131,6 +133,18 @@ export function isClientHttpError(err: unknown): err is ApiHttpError {
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+function resolveApiBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname !== "localhost" &&
+    window.location.hostname !== "127.0.0.1"
+  ) {
+    return "";
+  }
+  return API_BASE_URL;
+}
+
 export const DEFAULT_USE_MOCK =
   process.env.NEXT_PUBLIC_USE_MOCK !== undefined
     ? process.env.NEXT_PUBLIC_USE_MOCK === "true"
@@ -157,7 +171,7 @@ async function fetchJson<T>(
   }
 
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
+    const res = await fetch(`${resolveApiBaseUrl()}${path}`, {
       ...init,
       headers: {
         "Content-Type": "application/json",
@@ -200,7 +214,7 @@ export const apiClient = {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 1800);
-      const res = await fetch(`${API_BASE_URL}/health`, {
+      const res = await fetch(`${resolveApiBaseUrl()}/health`, {
         signal: controller.signal,
       });
       clearTimeout(timeout);
@@ -574,6 +588,24 @@ export const apiClient = {
       );
       return mockApi.deleteComment(cardId, commentId);
     }
+  },
+
+  async previewAiDecomposeCard(
+    cardId: string,
+    boardContext: string[],
+    opts: ApiClientOptions
+  ): Promise<AIDecomposeProposal> {
+    if (opts.useMock) {
+      return mockApi.previewAiDecomposeCard(cardId);
+    }
+    return await fetchJson(
+      `/api/v1/cards/${cardId}/ai-decompose`,
+      {
+        method: "POST",
+        body: JSON.stringify({ board_context: boardContext, dry_run: true }),
+      },
+      (raw) => AIDecomposeProposalSchema.parse(raw)
+    );
   },
 
   async aiDecomposeCard(

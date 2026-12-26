@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import type {
   AuthUser,
   Board,
@@ -7,10 +9,53 @@ import type {
   NotificationType,
 } from "@kanbanify/contracts";
 
+function getPersistenceFile(): string {
+  const dir = process.env.UPLOAD_DIR || path.resolve(process.cwd(), "uploads");
+  return path.join(dir, ".notifications.json");
+}
+
 export class NotificationService {
   private readonly byUser = new Map<string, Notification[]>();
   private readonly cardSubscriptions = new Map<string, Set<string>>();
   private readonly sentReminderKeys = new Set<string>();
+  private readonly persistPath: string;
+
+  constructor(persistPath?: string) {
+    this.persistPath = persistPath ?? getPersistenceFile();
+    this.loadFromDisk();
+  }
+
+  private loadFromDisk(): void {
+    try {
+      if (!existsSync(this.persistPath)) return;
+      const raw = JSON.parse(readFileSync(this.persistPath, "utf8")) as {
+        byUser?: Record<string, Notification[]>;
+      };
+      if (raw?.byUser && typeof raw.byUser === "object") {
+        for (const [uid, items] of Object.entries(raw.byUser)) {
+          if (Array.isArray(items)) {
+            this.byUser.set(uid, items.slice(0, 100));
+          }
+        }
+      }
+    } catch {
+      // Safe fallback to in-memory only
+    }
+  }
+
+  private saveToDisk(): void {
+    try {
+      const dir = path.dirname(this.persistPath);
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      const obj: Record<string, Notification[]> = {};
+      for (const [uid, items] of this.byUser.entries()) {
+        obj[uid] = items.slice(0, 100);
+      }
+      writeFileSync(this.persistPath, JSON.stringify({ byUser: obj }), "utf8");
+    } catch {
+      // Safe fallback if filesystem is read-only
+    }
+  }
 
   public listForUser(userId: string): Notification[] {
     return (this.byUser.get(userId) ?? []).slice(0, 100);
@@ -39,6 +84,7 @@ export class NotificationService {
     list.unshift(item);
     if (list.length > 100) list.length = 100;
     this.byUser.set(params.user_id, list);
+    this.saveToDisk();
     return item;
   }
 
@@ -48,6 +94,7 @@ export class NotificationService {
     const item = list.find((n) => n.id === notificationId);
     if (!item) return false;
     item.is_read = true;
+    this.saveToDisk();
     return true;
   }
 
@@ -60,6 +107,7 @@ export class NotificationService {
         count += 1;
       }
     }
+    if (count > 0) this.saveToDisk();
     return count;
   }
 
@@ -85,29 +133,35 @@ export class NotificationService {
   }
 
   /**
-   * Parses @mentions from comment content against board members and notifies mentioned users.
+   * Parses @mentions and explicit mentionedUserIds against board members and notifies mentioned users.
    */
   public notifyMentions(params: {
     board: Board;
     card: Card;
     author: AuthUser;
     commentContent: string;
+    mentionedUserIds?: string[];
   }): Notification[] {
     const lower = params.commentContent.toLowerCase();
+    const explicitIds = new Set(params.mentionedUserIds ?? []);
+    const notifiedIds = new Set<string>();
     const created: Notification[] = [];
 
     for (const member of params.board.members) {
-      if (member.id === params.author.id) continue;
+      if (member.id === params.author.id || notifiedIds.has(member.id)) continue;
       const firstToken = member.name.split(/\s+/)[0]?.toLowerCase() ?? "";
       const fullHandle = `@${member.name.toLowerCase()}`;
       const firstHandle = firstToken ? `@${firstToken}` : "";
       const emailHandle = `@${member.email.toLowerCase()}`;
 
-      if (
+      const isExplicit = explicitIds.has(member.id);
+      const isTextMatch =
         lower.includes(fullHandle) ||
         (firstHandle && lower.includes(firstHandle)) ||
-        lower.includes(emailHandle)
-      ) {
+        lower.includes(emailHandle);
+
+      if (isExplicit || isTextMatch) {
+        notifiedIds.add(member.id);
         created.push(
           this.push({
             user_id: member.id,

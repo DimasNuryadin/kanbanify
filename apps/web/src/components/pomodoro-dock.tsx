@@ -32,6 +32,8 @@ export function PomodoroDock() {
   const pomodoroTargetCardId = useWorkspaceStore((s) => s.pomodoroTargetCardId);
   const board = useWorkspaceStore((s) => s.board);
   const currentUser = useWorkspaceStore((s) => s.currentUser);
+  const activeRole = useWorkspaceStore((s) => s.activeRole);
+  const isViewer = activeRole === "VIEWER";
   const useMockMode = useWorkspaceStore((s) => s.useMockMode);
   const upsertCard = useWorkspaceStore((s) => s.upsertCard);
   const addToast = useWorkspaceStore((s) => s.addToast);
@@ -408,18 +410,24 @@ export function PomodoroDock() {
         </button>
       </div>
 
-      {/* Fast Demo Complete Button */}
+      {/* Fast Demo Complete Button (disabled in Viewer read-only mode) */}
       <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-        <button
-          type="button"
-          disabled={isCompleting || !selectedCardId}
-          onClick={handleFastDemoComplete}
-          title="Instantly complete 25m Focus session and log work to the selected card"
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-700 shadow-2xs transition-all hover:bg-amber-500/20 disabled:opacity-50 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 dark:hover:bg-amber-400/20"
-        >
-          <Zap className="h-3.5 w-3.5 fill-current" />
-          <span>⚡ Fast Demo Complete (Log 25m Now)</span>
-        </button>
+        {isViewer ? (
+          <p className="rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-2 text-center text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+            Read-only Viewer mode — focus sessions cannot be logged to cards.
+          </p>
+        ) : (
+          <button
+            type="button"
+            disabled={isCompleting || !selectedCardId}
+            onClick={handleFastDemoComplete}
+            title="Instantly complete 25m Focus session and log work to the selected card"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-700 shadow-2xs transition-all hover:bg-amber-500/20 disabled:opacity-50 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 dark:hover:bg-amber-400/20"
+          >
+            <Zap className="h-3.5 w-3.5 fill-current" />
+            <span>Fast Demo Complete (Log 25m Now)</span>
+          </button>
+        )}
       </div>
     </aside>
   );

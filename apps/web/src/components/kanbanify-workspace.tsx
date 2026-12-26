@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Board,
@@ -71,13 +71,21 @@ import { ShareBoardModal } from "./share-board-modal";
 import { InviteBanner } from "./invite-banner";
 
 export function KanbanifyWorkspace() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const urlBoardId = searchParams?.get("boardId");
 
   const board = useWorkspaceStore((s) => s.board);
   const activeBoardId = useWorkspaceStore((s) => s.activeBoardId);
+  const isBoardLoaded = useWorkspaceStore((s) => s.isBoardLoaded);
+  const boardLoadError = useWorkspaceStore((s) => s.boardLoadError);
+  const wsStatus = useWorkspaceStore((s) => s.wsStatus);
   const setActiveBoardId = useWorkspaceStore((s) => s.setActiveBoardId);
+  const setBoardLoadError = useWorkspaceStore((s) => s.setBoardLoadError);
+  const setCreateBoardModalOpen = useWorkspaceStore(
+    (s) => s.setCreateBoardModalOpen
+  );
   const viewMode = useWorkspaceStore((s) => s.viewMode);
   const useMockMode = useWorkspaceStore((s) => s.useMockMode);
 
@@ -169,21 +177,44 @@ export function KanbanifyWorkspace() {
     [setUseMockMode]
   );
 
-  // Fetch active board via TanStack Query
-  const { data: fetchedBoard } = useQuery({
+  // Fetch active board via TanStack Query (polling fallback when WS is disconnected in Live API mode)
+  const {
+    data: fetchedBoard,
+    error: fetchedBoardError,
+    refetch: refetchBoard,
+  } = useQuery({
     queryKey: ["board", activeBoardId || SEED_BOARD_ID, useMockMode],
     queryFn: () =>
       apiClient.getBoard(activeBoardId || SEED_BOARD_ID, {
         useMock: useMockMode,
         onFallbackToMock: handleFallbackToMock,
       }),
+    refetchInterval: !useMockMode && wsStatus !== "connected" ? 2500 : false,
+    retry: 1,
   });
 
   useEffect(() => {
     if (fetchedBoard) {
       setBoard(fetchedBoard);
+      if (
+        fetchedBoard.workspace_id &&
+        fetchedBoard.workspace_id !== currentWorkspaceId &&
+        workspaces.some((w) => w.id === fetchedBoard.workspace_id)
+      ) {
+        setCurrentWorkspaceId(fetchedBoard.workspace_id);
+      }
     }
-  }, [fetchedBoard, setBoard]);
+  }, [fetchedBoard, setBoard, currentWorkspaceId, workspaces, setCurrentWorkspaceId]);
+
+  useEffect(() => {
+    if (fetchedBoardError && !useMockMode) {
+      setBoardLoadError(
+        fetchedBoardError instanceof Error
+          ? fetchedBoardError.message
+          : "Unable to load board."
+      );
+    }
+  }, [fetchedBoardError, useMockMode, setBoardLoadError]);
 
   // Fetch Board Templates
   const { data: templates = [] } = useQuery({
@@ -252,7 +283,12 @@ export function KanbanifyWorkspace() {
   // Connect WebSocket client for real-time sync
   useEffect(() => {
     boardWsClient.connect(board.id, useMockMode, {
-      onStatusChange: (status) => setWsStatus(status),
+      onStatusChange: (status) => {
+        setWsStatus(status);
+        if (status === "connected") {
+          queryClient.invalidateQueries({ queryKey: ["board"] });
+        }
+      },
       onCardMoved: (data) => {
         applyRemoteCardMove(data);
         queryClient.invalidateQueries({ queryKey: ["board"] });
@@ -605,16 +641,34 @@ export function KanbanifyWorkspace() {
   const handleSelectBoard = useCallback(
     async (boardId: string) => {
       try {
+        setBoardLoadError(null);
         const target = await apiClient.getBoard(boardId, {
           useMock: useMockMode,
           onFallbackToMock: handleFallbackToMock,
         });
         setBoard(target);
+        if (target.workspace_id) {
+          setCurrentWorkspaceId(target.workspace_id);
+        }
+        recordRecentBoard(target.id);
+        router.replace(`/?boardId=${encodeURIComponent(target.id)}`, {
+          scroll: false,
+        });
       } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to switch board.";
+        setBoardLoadError(msg);
         console.error("Failed to switch board:", err);
       }
     },
-    [useMockMode, handleFallbackToMock, setBoard]
+    [
+      useMockMode,
+      handleFallbackToMock,
+      setBoard,
+      setBoardLoadError,
+      setCurrentWorkspaceId,
+      router,
+    ]
   );
 
   // Board Star Toggle Handler
@@ -693,10 +747,24 @@ export function KanbanifyWorkspace() {
         onFallbackToMock: handleFallbackToMock,
       });
       setBoard(created);
+      if (created.workspace_id) {
+        setCurrentWorkspaceId(created.workspace_id);
+      }
+      recordRecentBoard(created.id);
+      router.replace(`/?boardId=${encodeURIComponent(created.id)}`, {
+        scroll: false,
+      });
       queryClient.invalidateQueries({ queryKey: ["board-summaries"] });
       queryClient.invalidateQueries({ queryKey: ["workspaces"] });
     },
-    [useMockMode, handleFallbackToMock, setBoard, queryClient]
+    [
+      useMockMode,
+      handleFallbackToMock,
+      setBoard,
+      setCurrentWorkspaceId,
+      router,
+      queryClient,
+    ]
   );
 
   // Create New Workspace
@@ -1236,6 +1304,16 @@ export function KanbanifyWorkspace() {
     [board.cards, upsertCard, useMockMode, handleFallbackToMock]
   );
 
+  const handlePreviewAiDecompose = useCallback(
+    async (cardId: string) => {
+      const boardContext = board.cards.map((c) => c.title);
+      return await apiClient.previewAiDecomposeCard(cardId, boardContext, {
+        useMock: useMockMode,
+      });
+    },
+    [board.cards, useMockMode]
+  );
+
   const handleAiDecompose = useCallback(
     async (cardId: string) => {
       const boardContext = board.cards.map((c) => c.title);
@@ -1290,10 +1368,13 @@ export function KanbanifyWorkspace() {
   }, [setBoard, setBoardSummaries]);
 
   const canvasSurface = resolveBoardCanvasClasses(board.background);
+  const isKanbanMode = viewMode === "kanban";
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-200 ${canvasSurface.className}`}
+      className={`${
+        isKanbanMode ? "flex h-dvh flex-col overflow-hidden" : "min-h-screen"
+      } transition-colors duration-200 ${canvasSurface.className}`}
       style={canvasSurface.style}
     >
       <WorkspaceHeader
@@ -1304,7 +1385,11 @@ export function KanbanifyWorkspace() {
 
       <InviteBanner />
 
-      <div className="flex min-h-[calc(100vh-65px)]">
+      <div
+        className={`flex ${
+          isKanbanMode ? "min-h-0 flex-1 overflow-hidden" : "min-h-[calc(100vh-65px)]"
+        }`}
+      >
         {/* Collapsible Trello Multi-Board Sidebar */}
         <WorkspaceSidebar
           onSelectBoard={handleSelectBoard}
@@ -1312,8 +1397,74 @@ export function KanbanifyWorkspace() {
         />
 
         {/* Main Board View Canvas */}
-        <main className="min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-5">
-          {viewMode === "kanban" ? (
+        <main
+          className={`min-w-0 flex-1 ${
+            isKanbanMode
+              ? "flex min-h-0 flex-col overflow-hidden px-3 pt-4 pb-2 sm:px-6 sm:pt-4"
+              : "overflow-x-hidden px-3 py-4 sm:px-6 sm:py-5"
+          }`}
+        >
+          {!useMockMode && boardLoadError ? (
+            <div
+              role="alert"
+              className="mx-auto mt-12 max-w-md rounded-xl border border-rose-500/30 bg-rose-500/10 p-6 text-center"
+            >
+              <h2 className="text-sm font-semibold text-rose-800 dark:text-rose-200">
+                Could not load board
+              </h2>
+              <p className="mt-1.5 text-xs text-rose-700/90 dark:text-rose-300/90">
+                {boardLoadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setBoardLoadError(null);
+                  void refetchBoard();
+                }}
+                className="mt-4 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
+              >
+                Retry
+              </button>
+            </div>
+          ) : !useMockMode && !isBoardLoaded ? (
+            <div
+              data-testid="board-loading-skeleton"
+              aria-busy="true"
+              className="flex gap-4 overflow-hidden pt-2"
+            >
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="w-72 shrink-0 rounded-xl border border-zinc-200/80 bg-zinc-100/70 p-3 dark:border-zinc-800/80 dark:bg-zinc-900/50"
+                >
+                  <div className="mb-3 h-5 w-28 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="space-y-2.5">
+                    <div className="h-20 w-full animate-pulse rounded-lg bg-zinc-200/80 dark:bg-zinc-800/80" />
+                    <div className="h-16 w-full animate-pulse rounded-lg bg-zinc-200/60 dark:bg-zinc-800/60" />
+                    <div className="h-14 w-full animate-pulse rounded-lg bg-zinc-200/50 dark:bg-zinc-800/50" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : isBoardLoaded &&
+            boardSummaries.length > 0 &&
+            !boardSummaries.some((s) => s.workspace_id === currentWorkspaceId) ? (
+            <div className="mx-auto mt-16 max-w-md rounded-xl border border-zinc-200/80 bg-white/80 p-8 text-center dark:border-zinc-800/80 dark:bg-zinc-900/60">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                No boards in this workspace yet
+              </h2>
+              <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Create your first board to start tracking tasks and sprints in this workspace.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCreateBoardModalOpen(true)}
+                className="mt-4 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              >
+                Create Board
+              </button>
+            </div>
+          ) : viewMode === "kanban" ? (
             <KanbanBoard
               filteredCards={filteredCards}
               onPersistCardMove={handlePersistCardMove}
@@ -1356,6 +1507,7 @@ export function KanbanifyWorkspace() {
         onDeleteCard={handleDeleteCard}
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}
+        onPreviewAiDecompose={handlePreviewAiDecompose}
         onAiDecompose={handleAiDecompose}
         onUpdateBoard={handleUpdateBoard}
       />

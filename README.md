@@ -6,6 +6,36 @@ Kanbanify is a polyglot monorepo combining an optimistic real-time Multi-Board K
 
 ---
 
+## Screenshots
+
+### Kanban Board (Main Workspace)
+![Kanbanify main Kanban board with multi-board sidebar, labels, story points, WIP limits, and bottom-anchored horizontal scrollbar](docs/screenshots/01-kanban-board.png)
+
+| Card Detail & AI Smart Enrich | Workspace Boards Dashboard |
+| :---: | :---: |
+| ![Card detail modal showing checklists, custom fields, and non-destructive Kanbanify AI Smart Enrich](docs/screenshots/02-card-detail-modal.png) | ![Workspace boards dashboard with templates, starred boards, and role switcher](docs/screenshots/07-boards-dashboard.png) |
+
+| Sprint Analytics & Telemetry | Dependency Graph & Critical Path |
+| :---: | :---: |
+| ![Sprint analytics view with completion rate, velocity, burndown chart, cycle time, and WIP bottlenecks](docs/screenshots/05-analytics-view.png) | ![Dependency graph view with critical path analysis, zoom controls, and bottleneck breakdown](docs/screenshots/06-dependency-graph.png) |
+
+<details>
+<summary><strong>More views (Table, Timeline/Gantt, and Mobile)</strong></summary>
+
+<br />
+
+| Table View | Timeline / Gantt View |
+| :---: | :---: |
+| ![Sticky sortable table view showing priority, labels, checklists, blocker radar, and custom fields](docs/screenshots/03-table-view.png) | ![Timeline and Gantt view with synchronized UTC date ticks](docs/screenshots/04-timeline-view.png) |
+
+<p align="center">
+  <img src="docs/screenshots/08-mobile-board.png" alt="Responsive mobile Kanban board at 390px viewport" width="280" />
+</p>
+
+</details>
+
+---
+
 ## System Architecture & Tech Stack
 
 ```mermaid

@@ -881,6 +881,7 @@ class CreateCommentRequestSchema(BaseModel):
     author_name: str = "Alex Rivera"
     author_initials: str = "AR"
     content: str = Field(..., min_length=1)
+    mentioned_user_ids: list[str] | None = None
 
 
 class CreateAutomationRuleRequestSchema(BaseModel):
@@ -1139,6 +1140,19 @@ class AIDecomposeResponseSchema(BaseModel):
     estimated_story_points: int = Field(..., ge=0, le=100)
     suggested_priority: PriorityEnum
     potential_risks: list[str] = Field(default_factory=list)
+
+
+class AIDecomposeProposalSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    card_id: str = Field(..., min_length=1)
+    proposed_checklists: list[ChecklistSchema] = Field(default_factory=list)
+    proposed_subtasks: list[SubtaskSchema] = Field(default_factory=list)
+    proposed_description: str | None = None
+    proposed_story_points: int = Field(..., ge=0, le=100)
+    proposed_priority: PriorityEnum
+    proposed_label_ids: list[str] = Field(default_factory=list)
+    generation_source: Literal["llm", "heuristic_fallback"] | None = None
 
 
 class SuggestedChecklistSchema(BaseModel):
@@ -1524,6 +1538,7 @@ AISuggestCardEnrichmentRequest = AISuggestCardEnrichmentRequestSchema
 AISuggestCardEnrichmentResponse = AISuggestCardEnrichmentResponseSchema
 AIDecomposeRequest = AIDecomposeRequestSchema
 AIDecomposeResponse = AIDecomposeResponseSchema
+AIDecomposeProposal = AIDecomposeProposalSchema
 
 AutomationTrigger = AutomationTriggerSchema
 AutomationAction = AutomationActionSchema

@@ -14,5 +14,8 @@
     "test:e2e": "node scripts/e2e_test.mjs",
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

@@ -204,6 +204,24 @@ function BoardsDashboard() {
     router.push(`/?boardId=${boardId}`);
   };
 
+  const handleSwitchDemoPersona = async (demo: (typeof DEMO_USERS)[number]) => {
+    if (!useMockMode) {
+      try {
+        const res = await apiClient.login(
+          { email: demo.email, password: "" },
+          { useMock: false }
+        );
+        switchDemoUser(res.user, res.token);
+        queryClient.invalidateQueries({ queryKey: ["boards"] });
+        return;
+      } catch {
+        // fall through to local switch only in mock mode
+      }
+    }
+    switchDemoUser(demo);
+  };
+  void setActiveRole;
+
   const handleToggleStar = async (
     e: React.MouseEvent,
     boardId: string,
@@ -473,45 +491,41 @@ function BoardsDashboard() {
                 })}
               </div>
 
-              {/* 1-Click Demo Role Switcher Buttons */}
+              {/* 1-Click Demo Role Switcher Buttons (switches matching user + session) */}
               <div className="mt-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-2.5 dark:border-zinc-800/80 dark:bg-zinc-900/40">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
                   1-Click Role Switcher
                 </p>
                 <div className="grid grid-cols-3 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveRole("ADMIN")}
-                    className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-all ${
-                      activeRole === "ADMIN"
+                  {DEMO_USERS.slice(0, 3).map((demo) => {
+                    const isSelected = activeRole === demo.default_role;
+                    const label =
+                      demo.default_role === "ADMIN"
+                        ? "Admin"
+                        : demo.default_role === "EDITOR"
+                          ? "Editor"
+                          : "Viewer";
+                    const activeCls =
+                      demo.default_role === "ADMIN"
                         ? "bg-purple-600 text-white shadow-xs"
-                        : "bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                    }`}
-                  >
-                    👑 Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveRole("EDITOR")}
-                    className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-all ${
-                      activeRole === "EDITOR"
-                        ? "bg-indigo-600 text-white shadow-xs"
-                        : "bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                    }`}
-                  >
-                    ✏️ Editor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveRole("VIEWER")}
-                    className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-all ${
-                      activeRole === "VIEWER"
-                        ? "bg-amber-600 text-white shadow-xs"
-                        : "bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                    }`}
-                  >
-                    👁️ Viewer
-                  </button>
+                        : demo.default_role === "EDITOR"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "bg-amber-600 text-white shadow-xs";
+                    return (
+                      <button
+                        key={demo.id}
+                        type="button"
+                        onClick={() => void handleSwitchDemoPersona(demo)}
+                        className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-all ${
+                          isSelected
+                            ? activeCls
+                            : "bg-white text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -661,7 +675,7 @@ function BoardsDashboard() {
                           key={demo.id}
                           type="button"
                           onClick={() => {
-                            switchDemoUser(demo);
+                            void handleSwitchDemoPersona(demo);
                             setIsUserMenuOpen(false);
                           }}
                           className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors ${
@@ -851,14 +865,23 @@ function BoardsDashboard() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredBoards.map((b) => (
-                <BoardCard
-                  key={`all-${b.id}`}
-                  board={b}
-                  onOpen={() => handleOpenBoard(b.id)}
-                  onToggleStar={(e) => handleToggleStar(e, b.id, b.is_starred)}
-                />
-              ))}
+              {isLoading &&
+                [0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={`skel-${idx}`}
+                    data-testid="boards-loading-skeleton"
+                    className="h-36 animate-pulse rounded-2xl border border-zinc-200/80 bg-zinc-100/80 p-4 dark:border-zinc-800/80 dark:bg-zinc-900/60"
+                  />
+                ))}
+              {!isLoading &&
+                filteredBoards.map((b) => (
+                  <BoardCard
+                    key={`all-${b.id}`}
+                    board={b}
+                    onOpen={() => handleOpenBoard(b.id)}
+                    onToggleStar={(e) => handleToggleStar(e, b.id, b.is_starred)}
+                  />
+                ))}
 
               {/* Signature Trello "➕ Create new board" Tile */}
               <div

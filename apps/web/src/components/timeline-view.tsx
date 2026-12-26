@@ -75,7 +75,25 @@ export function TimelineView({ filteredCards }: TimelineViewProps) {
         </span>
       </div>
 
-      <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60 overflow-x-auto">
+      <div className="overflow-x-auto">
+        <div className="min-w-[680px]">
+          <div className="grid grid-cols-12 items-center gap-3 border-b border-zinc-200/70 bg-zinc-50/70 px-4 py-2 text-[10px] font-mono tabular-nums text-zinc-500 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-400">
+            <div className="col-span-5 sm:col-span-4 font-sans text-[10px] font-semibold uppercase tracking-wider">
+              Task
+            </div>
+            <div className="col-span-7 sm:col-span-8 flex items-center justify-between">
+              {[0, 0.25, 0.5, 0.75, 1].map((pct) => (
+                <span key={pct}>
+                  {new Date(minMs + totalSpanMs * pct).toLocaleDateString(
+                    "en-US",
+                    { month: "short", day: "numeric", timeZone: "UTC" }
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
         {scheduledCards.map(({ card, startMs, endMs }) => {
           const leftPct = Math.max(0, Math.min(92, ((startMs - minMs) / totalSpanMs) * 100));
           const widthPct = Math.max(6, Math.min(100 - leftPct, ((endMs - startMs) / totalSpanMs) * 100));
@@ -134,6 +152,8 @@ export function TimelineView({ filteredCards }: TimelineViewProps) {
             </div>
           );
         })}
+          </div>
+        </div>
       </div>
     </div>
   );
