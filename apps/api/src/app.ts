@@ -403,6 +403,50 @@ export async function buildApp(
     );
   });
 
+  app.get(
+    "/api/v1/users",
+    { preHandler: requireRole(["ADMIN"], authService) },
+    async (_req, reply) => {
+      const users = await repository.listUsers();
+      return reply.status(200).send(z.array(AuthUserSchema).parse(users));
+    }
+  );
+
+  app.delete<{ Params: { userId: string } }>(
+    "/api/v1/users/:userId",
+    { preHandler: requireRole(["ADMIN"], authService) },
+    async (req, reply) => {
+      const targetUserId = NonEmptyIdParamSchema.parse(req.params.userId);
+      if (req.user?.id === targetUserId) {
+        throw new AppError(400, "VALIDATION_ERROR", "Cannot delete your own active admin account");
+      }
+      const deleted = await repository.deleteUser(targetUserId);
+      if (!deleted) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `User '${targetUserId}' not found`);
+      }
+      return reply.status(200).send({ id: targetUserId, deleted: true });
+    }
+  );
+
+  app.patch<{ Params: { userId: string } }>(
+    "/api/v1/users/:userId/role",
+    { preHandler: requireRole(["ADMIN"], authService) },
+    async (req, reply) => {
+      const targetUserId = NonEmptyIdParamSchema.parse(req.params.userId);
+      if (req.user?.id === targetUserId) {
+        throw new AppError(400, "VALIDATION_ERROR", "Cannot change your own active admin role");
+      }
+      const body = z
+        .object({ role: z.enum(["ADMIN", "EDITOR", "VIEWER"]) })
+        .parse(req.body);
+      const updated = await repository.updateUserRole(targetUserId, body.role);
+      if (!updated) {
+        throw new AppError(404, "RESOURCE_NOT_FOUND", `User '${targetUserId}' not found`);
+      }
+      return reply.status(200).send(AuthUserSchema.parse(updated));
+    }
+  );
+
   // ==========================================================================
   // 2. WORKSPACES & TEMPLATES ENDPOINTS
   // ==========================================================================

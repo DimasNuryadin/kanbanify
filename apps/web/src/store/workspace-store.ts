@@ -59,19 +59,19 @@ export const DEMO_USERS: AuthUser[] = [
   },
   {
     id: "88888888-8888-4888-8888-888888888882",
-    name: "Sarah Connor",
-    email: "sarah@kinetix.dev",
+    name: "Maya Lin",
+    email: "maya@kinetix.dev",
     avatar_url: null,
-    initials: "SC",
+    initials: "ML",
     color: "#10b981",
     default_role: "EDITOR",
   },
   {
     id: "88888888-8888-4888-8888-888888888884",
-    name: "Budi Santoso",
-    email: "budi@kinetix.dev",
+    name: "Elena Rostova",
+    email: "elena@kinetix.dev",
     avatar_url: null,
-    initials: "BS",
+    initials: "ER",
     color: "#f59e0b",
     default_role: "VIEWER",
   },
@@ -197,7 +197,7 @@ interface WorkspaceState {
   // Authentication & RBAC Actions
   setCurrentUser: (user: AuthUser, token?: string) => void;
   setActiveRole: (role: BoardRole) => void;
-  switchDemoUser: (user: AuthUser) => void;
+  switchDemoUser: (user: AuthUser, token?: string) => void;
   logout: () => void;
   syncStoredAuth: () => void;
   setAuthModalOpen: (open: boolean) => void;
@@ -498,8 +498,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set({ activeRole: role });
   },
 
-  switchDemoUser: (user) => {
-    const token = `kb_sess_${user.id}`;
+  switchDemoUser: (user, tokenOverride) => {
+    const token = tokenOverride ?? `kb_sess_${user.id}`;
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem(STORAGE_KEY_AUTH_USER, JSON.stringify(user));

@@ -146,6 +146,56 @@ async function runSecurityTests(): Promise<void> {
     }
     console.info("[PASS] S7. Production secret & demo-auth guardrails verified");
 
+    // 8. Admin User Management & Workspace Editor onboarding
+    const editorCreateOnWorkspace = await app.inject({
+      method: "POST",
+      url: `/api/v1/boards/${boardId}/cards`,
+      headers: { authorization: `Bearer ${outsiderSession.token}` },
+      payload: { column_id: colId, title: "New Employee Onboarding Card", position: "z9" },
+    });
+    assert.equal(editorCreateOnWorkspace.statusCode, 201, "Registered EDITOR must be able to create cards on WORKSPACE board");
+
+    const nonAdminListUsers = await app.inject({
+      method: "GET",
+      url: "/api/v1/users",
+      headers: { authorization: `Bearer ${outsiderSession.token}` },
+    });
+    assert.equal(nonAdminListUsers.statusCode, 403);
+
+    const adminListUsers = await app.inject({
+      method: "GET",
+      url: "/api/v1/users",
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminListUsers.statusCode, 200);
+    const listedUsers = adminListUsers.json() as Array<{ id: string }>;
+    assert.ok(listedUsers.some((u) => u.id === outsiderSession.user.id));
+
+    const nonAdminRoleUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/users/${outsiderSession.user.id}/role`,
+      headers: { authorization: `Bearer ${outsiderSession.token}` },
+      payload: { role: "ADMIN" },
+    });
+    assert.equal(nonAdminRoleUpdate.statusCode, 403);
+
+    const adminRoleUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/users/${outsiderSession.user.id}/role`,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { role: "VIEWER" },
+    });
+    assert.equal(adminRoleUpdate.statusCode, 200);
+    assert.equal((adminRoleUpdate.json() as { default_role: string }).default_role, "VIEWER");
+
+    const adminDelUser = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/users/${outsiderSession.user.id}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminDelUser.statusCode, 200);
+    console.info("[PASS] S8. Workspace EDITOR onboarding & ADMIN user management (GET/PATCH/DELETE /api/v1/users) verified");
+
     console.info("=== ALL PHASE 1 SECURITY REGRESSION TESTS PASSED ===");
   } finally {
     await app.close();

@@ -1114,12 +1114,7 @@ export const INITIAL_SEED_BOARD: Board = {
       time_tracking: {
         estimated_seconds: 14400,
         total_logged_seconds: 3600,
-        active_timer: {
-          card_id: CARD_3_ID,
-          user_id: "88888888-8888-4888-8888-888888888881",
-          user_name: "Alex Rivera",
-          started_at: "2026-11-11T04:31:11.448Z",
-        },
+        active_timer: null,
         entries: [
           {
             id: "99999999-9999-4999-8999-999999999991",
@@ -5170,6 +5165,35 @@ export function computeBoardAnalyticsFromBoard(board: Board): BoardAnalytics {
     0
   );
 
+  const totalEstHours = Number((totalEstimatedSeconds / 3600).toFixed(1));
+  const totalLogHours = Number((totalLoggedSeconds / 3600).toFixed(1));
+  const wipCount = activeColumns
+    .filter((col) => {
+      const lower = col.title.toLowerCase();
+      return (
+        !doneColIds.has(col.id) &&
+        !lower.includes("backlog") &&
+        !lower.includes("to do")
+      );
+    })
+    .reduce(
+      (sum, col) => sum + activeCards.filter((c) => c.column_id === col.id).length,
+      0
+    );
+  const estAccuracyPct =
+    totalEstHours > 0 && totalLogHours > 0
+      ? Number(
+          Math.max(
+            0,
+            Math.min(
+              100,
+              (1 - Math.abs(totalEstHours - totalLogHours) / Math.max(totalEstHours, totalLogHours)) *
+                100
+            )
+          ).toFixed(1)
+        )
+      : 0;
+
   return BoardAnalyticsSchema.parse({
     board_id: board.id,
     total_cards: totalCards,
@@ -5187,9 +5211,21 @@ export function computeBoardAnalyticsFromBoard(board: Board): BoardAnalytics {
     cards_by_priority: cardsByPriority,
     cards_by_label: cardsByLabel,
     burndown_series: burndownSeries,
-    total_estimated_hours: Number((totalEstimatedSeconds / 3600).toFixed(1)),
-    total_logged_hours: Number((totalLoggedSeconds / 3600).toFixed(1)),
+    total_estimated_hours: totalEstHours,
+    total_logged_hours: totalLogHours,
     total_pomodoros_completed: totalPomodorosCompleted,
+    velocity_points: completedStoryPoints,
+    throughput_cards: completedCards,
+    wip_count: wipCount,
+    avg_cycle_time_hours: completedCards > 0 ? 18.5 : 0,
+    avg_lead_time_hours: completedCards > 0 ? 32.0 : 0,
+    estimation_accuracy_pct: estAccuracyPct,
+    burndown_source: "measured_events",
+    cumulative_flow: cardsByColumn.map((c) => ({
+      column_title: c.column_title,
+      card_count: c.card_count,
+      story_points: c.total_story_points,
+    })),
   });
 }
 

@@ -4490,6 +4490,76 @@ export class StorageRepository {
     return memUser ? { ...memUser } : null;
   }
 
+  public async listUsers(): Promise<Omit<UserRecord, "password_hash">[]> {
+    if (this.isUsingPostgres() && this.db) {
+      try {
+        const rows = await this.db.select().from(schema.users);
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          email: r.email,
+          avatar_url: r.avatar_url ?? null,
+          initials: r.initials,
+          color: r.color,
+          default_role: r.default_role as BoardRole,
+          created_at: normalizeIsoTimestamp(r.created_at),
+        }));
+      } catch (err) {
+        this.handleDbFailure("query", err);
+      }
+    }
+    return Array.from(this.memory.users.values()).map(({ password_hash: _pw, ...rest }) => rest);
+  }
+
+  public async deleteUser(userId: string): Promise<boolean> {
+    if (this.isUsingPostgres() && this.db) {
+      try {
+        const deleted = await this.db
+          .delete(schema.users)
+          .where(eq(schema.users.id, userId))
+          .returning({ id: schema.users.id });
+        return deleted.length > 0;
+      } catch (err) {
+        this.handleDbFailure("delete", err);
+      }
+    }
+    return this.memory.users.delete(userId);
+  }
+
+  public async updateUserRole(
+    userId: string,
+    role: BoardRole
+  ): Promise<Omit<UserRecord, "password_hash"> | null> {
+    if (this.isUsingPostgres() && this.db) {
+      try {
+        const updated = await this.db
+          .update(schema.users)
+          .set({ default_role: role })
+          .where(eq(schema.users.id, userId))
+          .returning();
+        if (!updated[0]) return null;
+        const r = updated[0];
+        return {
+          id: r.id,
+          name: r.name,
+          email: r.email,
+          avatar_url: r.avatar_url ?? null,
+          initials: r.initials,
+          color: r.color,
+          default_role: r.default_role as BoardRole,
+          created_at: normalizeIsoTimestamp(r.created_at),
+        };
+      } catch (err) {
+        this.handleDbFailure("update", err);
+      }
+    }
+    const existing = this.memory.users.get(userId);
+    if (!existing) return null;
+    existing.default_role = role;
+    const { password_hash: _pw, ...rest } = existing;
+    return rest;
+  }
+
   public async getUserByEmail(email: string): Promise<UserRecord | null> {
     const normalized = email.toLowerCase().trim();
     if (this.isUsingPostgres() && this.db) {

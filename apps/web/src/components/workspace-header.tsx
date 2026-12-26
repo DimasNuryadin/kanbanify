@@ -614,6 +614,17 @@ export function WorkspaceHeader({
                     {isSimulatingCollaborator ? "ON" : "OFF"}
                   </span>
                 </button>
+
+                {currentUser.default_role === "ADMIN" && activeRole === "ADMIN" && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setIsToolsMenuOpen(false)}
+                    className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-indigo-500/20 bg-indigo-500/5 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-500/15 dark:text-indigo-400"
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    Admin User Management
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -782,9 +793,21 @@ export function WorkspaceHeader({
                         <button
                           key={demo.id}
                           type="button"
-                          onClick={() => {
-                            switchDemoUser(demo);
+                          onClick={async () => {
                             setIsUserMenuOpen(false);
+                            if (!useMockMode) {
+                              try {
+                                const res = await apiClient.login(
+                                  { email: demo.email, password: "" },
+                                  { useMock: false }
+                                );
+                                switchDemoUser(res.user, res.token);
+                                return;
+                              } catch {
+                                // fallback below
+                              }
+                            }
+                            switchDemoUser(demo);
                           }}
                           className={`w-full flex items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors ${
                             isSelected

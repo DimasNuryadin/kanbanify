@@ -343,9 +343,9 @@ function LoginForm() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                          {isRoleAdmin && "👑 Login as Alex"}
-                          {isRoleEditor && "✏️ Login as Sarah"}
-                          {isRoleViewer && "👁️ Login as Budi"}
+                          {isRoleAdmin && "Alex Rivera (Admin)"}
+                          {isRoleEditor && "Maya Lin (Editor)"}
+                          {isRoleViewer && "Elena Rostova (Viewer)"}
                         </span>
                         <span
                           className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold border ${

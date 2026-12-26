@@ -113,6 +113,21 @@ import {
 import { z } from "zod";
 import { mockApi } from "./mock-data";
 
+export class ApiHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = "ApiHttpError";
+  }
+}
+
+export function isClientHttpError(err: unknown): err is ApiHttpError {
+  return err instanceof ApiHttpError && err.status >= 400 && err.status < 500;
+}
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -156,9 +171,17 @@ async function fetchJson<T>(
     if (!res.ok) {
       const parsedErr = StandardErrorSchema.safeParse(data);
       if (parsedErr.success) {
-        throw new Error(parsedErr.data.error.message);
+        throw new ApiHttpError(
+          res.status,
+          parsedErr.data.error.code,
+          parsedErr.data.error.message
+        );
       }
-      throw new Error(`API Error (${res.status}): ${res.statusText}`);
+      throw new ApiHttpError(
+        res.status,
+        "INTERNAL_ERROR",
+        `API Error (${res.status}): ${res.statusText}`
+      );
     }
 
     return parse(data);
@@ -211,6 +234,7 @@ export const apiClient = {
         (raw) => BoardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -235,6 +259,7 @@ export const apiClient = {
         (raw) => BoardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -260,6 +285,7 @@ export const apiClient = {
         (raw) => BoardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -285,6 +311,7 @@ export const apiClient = {
         (raw) => ColumnSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -310,6 +337,7 @@ export const apiClient = {
         (raw) => ColumnSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -335,6 +363,7 @@ export const apiClient = {
         (raw) => ColumnSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -360,6 +389,7 @@ export const apiClient = {
         (raw) => CopyColumnResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -385,6 +415,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -410,6 +441,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -435,6 +467,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -460,6 +493,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -483,6 +517,7 @@ export const apiClient = {
         () => ({ id: cardId, deleted: true })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -508,6 +543,7 @@ export const apiClient = {
         (raw) => CommentSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -532,6 +568,7 @@ export const apiClient = {
         () => ({ id: commentId, deleted: true })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -557,6 +594,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "AI Engine / API unreachable"
       );
@@ -578,6 +616,7 @@ export const apiClient = {
             : []
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -599,6 +638,7 @@ export const apiClient = {
         (raw) => WorkspaceWithBoardsSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -623,6 +663,7 @@ export const apiClient = {
         (raw) => WorkspaceSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -644,6 +685,7 @@ export const apiClient = {
             : []
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -669,6 +711,7 @@ export const apiClient = {
         }
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -705,6 +748,7 @@ export const apiClient = {
             : []
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -730,6 +774,7 @@ export const apiClient = {
         (raw) => AutomationRuleSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -755,6 +800,7 @@ export const apiClient = {
         (raw) => AutomationRuleSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -776,6 +822,7 @@ export const apiClient = {
         () => ({ id: ruleId, deleted: true })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Backend API unreachable"
       );
@@ -807,6 +854,7 @@ export const apiClient = {
         }
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "AI Automation builder unreachable"
       );
@@ -828,6 +876,7 @@ export const apiClient = {
         (raw) => BoardAnalyticsSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Analytics API unreachable"
       );
@@ -852,6 +901,7 @@ export const apiClient = {
         (raw) => AIAnalyticsReportSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "AI Analytics API unreachable"
       );
@@ -887,6 +937,7 @@ export const apiClient = {
           (raw) => TrelloImportResultSchema.parse(raw)
         );
       } catch (err) {
+        if (isClientHttpError(err)) throw err;
         opts.onFallbackToMock?.(
           err instanceof Error ? err.message : "Board Import API unreachable"
         );
@@ -931,6 +982,7 @@ export const apiClient = {
         clearTimeout(timeout);
       }
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Board Export API unreachable"
       );
@@ -952,6 +1004,7 @@ export const apiClient = {
         (raw) => BoardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Board Export API unreachable"
       );
@@ -974,6 +1027,7 @@ export const apiClient = {
         (raw) => z.array(WebhookConfigSchema).parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Webhooks API unreachable"
       );
@@ -999,6 +1053,7 @@ export const apiClient = {
         (raw) => WebhookConfigSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Create Webhook API unreachable"
       );
@@ -1024,6 +1079,7 @@ export const apiClient = {
         (raw) => WebhookConfigSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Update Webhook API unreachable"
       );
@@ -1053,6 +1109,7 @@ export const apiClient = {
         clearTimeout(timeout);
       }
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Delete Webhook API unreachable"
       );
@@ -1077,6 +1134,7 @@ export const apiClient = {
         (raw) => TestWebhookResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Test Webhook API unreachable"
       );
@@ -1105,6 +1163,7 @@ export const apiClient = {
         (raw) => AISummaryNotificationResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error
           ? err.message
@@ -1135,6 +1194,7 @@ export const apiClient = {
         (raw) => AuthSessionResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Auth login API unreachable"
       );
@@ -1159,6 +1219,7 @@ export const apiClient = {
         (raw) => AuthSessionResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Auth register API unreachable"
       );
@@ -1177,6 +1238,7 @@ export const apiClient = {
         (raw) => AuthUserSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Auth me API unreachable"
       );
@@ -1195,6 +1257,7 @@ export const apiClient = {
         (raw) => z.array(AuthUserSchema).parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Demo users API unreachable"
       );
@@ -1220,6 +1283,7 @@ export const apiClient = {
         (raw) => MemberSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Add member API unreachable"
       );
@@ -1246,6 +1310,7 @@ export const apiClient = {
         (raw) => MemberSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Update member role API unreachable"
       );
@@ -1268,6 +1333,7 @@ export const apiClient = {
         () => ({ id: memberId, removed: true })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Remove member API unreachable"
       );
@@ -1289,6 +1355,7 @@ export const apiClient = {
         (raw) => z.array(BoardInviteLinkSchema).parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Get invite links API unreachable"
       );
@@ -1314,6 +1381,7 @@ export const apiClient = {
         (raw) => BoardInviteLinkSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Create invite link API unreachable"
       );
@@ -1335,6 +1403,7 @@ export const apiClient = {
         () => ({ id: inviteId, revoked: true })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Revoke invite link API unreachable"
       );
@@ -1371,6 +1440,7 @@ export const apiClient = {
         }
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Preview invite API unreachable"
       );
@@ -1396,6 +1466,7 @@ export const apiClient = {
         (raw) => JoinViaInviteResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Join via invite API unreachable"
       );
@@ -1420,6 +1491,7 @@ export const apiClient = {
         (raw) => AIPermissionAuditResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error
           ? err.message
@@ -1444,6 +1516,7 @@ export const apiClient = {
         (raw) => z.array(CustomFieldDefinitionSchema).parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Custom fields API unreachable"
       );
@@ -1469,6 +1542,7 @@ export const apiClient = {
         (raw) => CustomFieldDefinitionSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Create custom field API unreachable"
       );
@@ -1494,6 +1568,7 @@ export const apiClient = {
         (raw) => CustomFieldDefinitionSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Update custom field API unreachable"
       );
@@ -1515,6 +1590,7 @@ export const apiClient = {
         () => ({ id: fieldId, deleted: true })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Delete custom field API unreachable"
       );
@@ -1541,6 +1617,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error
           ? err.message
@@ -1565,6 +1642,7 @@ export const apiClient = {
         (raw) => BoardDependencyGraphSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Dependency graph API unreachable"
       );
@@ -1596,6 +1674,7 @@ export const apiClient = {
       ) {
         throw err;
       }
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error
           ? err.message
@@ -1620,6 +1699,7 @@ export const apiClient = {
         (raw) => AddCardDependencyResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error
           ? err.message
@@ -1646,6 +1726,7 @@ export const apiClient = {
         (raw) => AICriticalPathResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "AI Critical Path API unreachable"
       );
@@ -1672,6 +1753,7 @@ export const apiClient = {
         (raw) => BoardThemeConfigSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Update board theme API unreachable"
       );
@@ -1698,6 +1780,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Start card timer API unreachable"
       );
@@ -1723,6 +1806,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Stop card timer API unreachable"
       );
@@ -1748,6 +1832,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Log time entry API unreachable"
       );
@@ -1772,6 +1857,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Delete time entry API unreachable"
       );
@@ -1797,6 +1883,7 @@ export const apiClient = {
         (raw) => CardSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Pomodoro complete API unreachable"
       );
@@ -1821,6 +1908,7 @@ export const apiClient = {
         (raw) => z.array(RetroItemSchema).parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Get retro items API unreachable"
       );
@@ -1846,6 +1934,7 @@ export const apiClient = {
         (raw) => RetroItemSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Create retro item API unreachable"
       );
@@ -1871,6 +1960,7 @@ export const apiClient = {
         (raw) => RetroItemSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Update retro item API unreachable"
       );
@@ -1894,6 +1984,7 @@ export const apiClient = {
         (raw) => (raw as { id: string; deleted: boolean })
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Delete retro item API unreachable"
       );
@@ -1918,6 +2009,7 @@ export const apiClient = {
         (raw) => VoteRetroItemResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Vote retro item API unreachable"
       );
@@ -1943,6 +2035,7 @@ export const apiClient = {
         (raw) => ConvertRetroItemToCardResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "Convert retro item to card API unreachable"
       );
@@ -1967,6 +2060,7 @@ export const apiClient = {
         (raw) => AIRetroAnalysisResponseSchema.parse(raw)
       );
     } catch (err) {
+      if (isClientHttpError(err)) throw err;
       opts.onFallbackToMock?.(
         err instanceof Error ? err.message : "AI Synthesize Retro API unreachable"
       );
@@ -2067,6 +2161,28 @@ export const apiClient = {
             updated_cards_count: z.number(),
           })
           .parse(raw)
+    );
+  },
+
+  async listUsers(): Promise<AuthUser[]> {
+    return fetchJson("/api/v1/users", { method: "GET" }, (raw) =>
+      z.array(AuthUserSchema).parse(raw)
+    );
+  },
+
+  async updateUserRole(userId: string, role: BoardRole): Promise<AuthUser> {
+    return fetchJson(
+      `/api/v1/users/${userId}/role`,
+      { method: "PATCH", body: JSON.stringify({ role }) },
+      (raw) => AuthUserSchema.parse(raw)
+    );
+  },
+
+  async deleteUser(userId: string): Promise<{ id: string; deleted: boolean }> {
+    return fetchJson(
+      `/api/v1/users/${userId}`,
+      { method: "DELETE" },
+      (raw) => z.object({ id: z.string(), deleted: z.boolean() }).parse(raw)
     );
   },
 };

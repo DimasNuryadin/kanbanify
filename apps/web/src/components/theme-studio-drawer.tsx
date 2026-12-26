@@ -500,7 +500,7 @@ export function ThemeStudioDrawer() {
 
         {/* Footer */}
         <div className="border-t border-zinc-200/80 bg-zinc-50/70 px-6 py-4 dark:border-zinc-800/80 dark:bg-zinc-900/60 flex items-center justify-between text-xs text-zinc-500">
-          <span>Synced with Fastify backend API</span>
+          <span>{useMockMode ? "Saved locally (Mock Mode)" : "Synced with Fastify backend API"}</span>
           <button
             type="button"
             onClick={() => setOpen(false)}

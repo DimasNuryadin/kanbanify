@@ -107,8 +107,8 @@ export function resolveUserBoardRole(board: Board, user: AuthUser): BoardRole | 
     return "VIEWER";
   }
   if (board.visibility === "WORKSPACE") {
-    // Workspace-visible boards grant read access to authenticated workspace users
-    return "VIEWER";
+    // Workspace-visible boards allow workspace Editors/Admins to collaborate; Viewers stay read-only
+    return user.default_role === "VIEWER" ? "VIEWER" : "EDITOR";
   }
   return null;
 }

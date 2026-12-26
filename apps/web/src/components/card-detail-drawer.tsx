@@ -152,6 +152,7 @@ export function CardDetailDrawer({
   onUpdateBoard,
 }: CardDetailDrawerProps) {
   const board = useWorkspaceStore((s) => s.board);
+  const currentUser = useWorkspaceStore((s) => s.currentUser);
   const selectedCardId = useWorkspaceStore((s) => s.selectedCardId);
   const setSelectedCardId = useWorkspaceStore((s) => s.setSelectedCardId);
   const activeRole = useWorkspaceStore((s) => s.activeRole);
@@ -481,11 +482,10 @@ export function CardDetailDrawer({
     const trimmed = commentInput.trim();
     if (!trimmed) return;
     setCommentInput("");
-    const currentMember = board.members[0];
     await onAddComment(card.id, {
-      author_id: currentMember?.id ?? "88888888-8888-4888-8888-888888888881",
-      author_name: currentMember?.name ?? "Alex Rivera",
-      author_initials: currentMember?.initials ?? "AR",
+      author_id: currentUser.id,
+      author_name: currentUser.name,
+      author_initials: currentUser.initials,
       content: trimmed,
     });
   };
@@ -1489,10 +1489,13 @@ export function CardDetailDrawer({
               {/* Write Comment Form */}
               {!isViewer ? (
                 <form onSubmit={handleSubmitComment} className="mb-4 flex gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-                    AR
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                    style={{ backgroundColor: currentUser.color || "#3b82f6" }}
+                  >
+                    {currentUser.initials}
                   </span>
-                  <div className="flex-1 rounded-xl border border-zinc-200/80 bg-zinc-50 p-2.5 focus-within:border-indigo-500 focus-within:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:focus-within:bg-zinc-950">
+                  <div className="relative flex-1 rounded-xl border border-zinc-200/80 bg-zinc-50 p-2.5 focus-within:border-indigo-500 focus-within:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:focus-within:bg-zinc-950">
                     <textarea
                       rows={2}
                       value={commentInput}
@@ -1503,9 +1506,33 @@ export function CardDetailDrawer({
                       onBlur={() =>
                         boardWsClient.sendClientPresence("STOP_TYPING", card.id)
                       }
-                      placeholder="Write a comment..."
+                      placeholder="Write a comment... (type @ to mention a teammate)"
                       className="w-full resize-none bg-transparent text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100"
                     />
+                    {/@([a-zA-Z0-9_]*)$/.test(commentInput) && (
+                      <div className="mb-1.5 flex flex-wrap gap-1">
+                        {board.members
+                          .filter((m) => {
+                            const q = commentInput.match(/@([a-zA-Z0-9_]*)$/)?.[1]?.toLowerCase() ?? "";
+                            return !q || m.name.toLowerCase().includes(q);
+                          })
+                          .slice(0, 4)
+                          .map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() =>
+                                setCommentInput((prev) =>
+                                  prev.replace(/@([a-zA-Z0-9_]*)$/, `@${m.name.split(" ")[0]} `)
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
+                            >
+                              <span>@{m.name}</span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
                     <div className="mt-1.5 flex justify-end">
                       <button
                         type="submit"

@@ -420,10 +420,22 @@ function BoardsDashboard() {
             >
               <div className="flex items-center gap-2.5">
                 <Activity className="h-4 w-4 text-emerald-500" />
-                <span>📊 Workspace Pulse</span>
+                <span>Workspace Pulse</span>
               </div>
               <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
             </button>
+
+            {currentUser?.default_role === "ADMIN" && activeRole === "ADMIN" && (
+              <Link
+                href="/admin"
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Shield className="h-4 w-4" />
+                  <span>Admin User Management</span>
+                </div>
+              </Link>
+            )}
 
             {/* ⚙️ Workspace Members & Role Switcher Section */}
             <div className="pt-4">
