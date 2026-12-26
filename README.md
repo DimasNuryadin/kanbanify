@@ -435,3 +435,10 @@ npm run test:e2e
 - **[REST, WebSocket & Internal AI API Contract](./docs/api-contract.md)**
 - **[OpenAPI 3.1 Specification](./packages/contracts/openapi.yaml)**
 - **[Orca Worktree Agent Isolation Rules](./AGENT_RULES.md)**
+
+---
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
+

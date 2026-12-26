@@ -2,6 +2,7 @@
   "name": "kanbanify-monorepo",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Kanbanify — High-Performance Real-Time Kanban & AI Workspace Monorepo",
   "scripts": {
     "dev:web": "npm --prefix apps/web run dev",
