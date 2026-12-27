@@ -58,3 +58,16 @@ pnpm-debug.log*
 *.swo
 .DS_Store
 Thumbs.db
+
+# Playwright test outputs & runtime uploads
+test-results/
+playwright-report/
+apps/api/uploads/
+
+# Portfolio assets & internal QA/audit/agent docs
+portfolio-assets/
+Kanbanify-Browser-QA-Audit.md
+docs/audit/
+.agents/
+GEMINI.md
+AGENT_RULES.md

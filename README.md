@@ -434,7 +434,6 @@ npm run test:e2e
 - **[Architecture & Fractional Indexing Specification](./docs/architecture.md)**
 - **[REST, WebSocket & Internal AI API Contract](./docs/api-contract.md)**
 - **[OpenAPI 3.1 Specification](./packages/contracts/openapi.yaml)**
-- **[Orca Worktree Agent Isolation Rules](./AGENT_RULES.md)**
 
 ---
 
